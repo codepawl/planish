@@ -52,3 +52,48 @@ def test_score_render_handles_missing_loupe_cleanly(tmp_path: Path) -> None:
     missing = store.score_render("ws-demo", "http://127.0.0.1:9999", loupe_bin=str(tmp_path / "nope"))
     assert missing["loupe_available"] is False
     assert "error" in missing
+
+
+def test_taste_32d_choice_anchor_and_canon_brief(tmp_path: Path) -> None:
+    import json
+
+    import numpy as np
+
+    store_base = TasteStore(db_path=tmp_path / "base.db")
+    if not store_base.exemplar_embeddings:
+        return
+
+    canon_path = tmp_path / "m_canon.json"
+    first_id = str(store_base.catalog[0]["id"])
+    first_vec = list(store_base.exemplar_embeddings[first_id]["taste_embedding"])
+    canon_path.write_text(
+        json.dumps(
+            {
+                "sites": [
+                    {
+                        "id": "demo_frontier",
+                        "label": "Demo Frontier",
+                        "url": "https://example.com",
+                        "designer": "Demo Designer",
+                        "v_det": 1.0,
+                        "slop_prob": 0.05,
+                        "taste_embedding": first_vec,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    store = TasteStore(db_path=tmp_path / "state32.db", m_canon_path=canon_path)
+    pair = store.next_pair("ws-32", "product")
+    recorded = store.record_choice("ws-32", str(pair["pair_id"]), "a", context="product")
+    assert recorded["has_taste_32d"] is True
+
+    anchored = store.anchor_taste_embedding("ws-32", first_vec, context="anchored")
+    assert len(anchored) == 32
+    assert abs(float(np.linalg.norm(np.array(anchored))) - 1.0) < 1e-4
+
+    brief = store.export_brief("ws-32", "anchored")
+    assert "canon_references" in brief
+    assert brief["canon_references"][0]["id"] == "demo_frontier"

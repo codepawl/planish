@@ -1,0 +1,119 @@
+{
+  "reference_site": {
+    "id": "linear",
+    "url": "https://linear.app",
+    "designer": "Karri Saarinen / Linear Design",
+    "v_det": 0.4868,
+    "craft_pred": 0.9429,
+    "slop_prob_no_dom": 0.9447
+  },
+  "brief_canon_references": [
+    {
+      "id": "vercel",
+      "label": "Vercel",
+      "url": "https://vercel.com",
+      "designer": "Vercel / Geist Design",
+      "v_det": 0.9802,
+      "slop_prob": 0.1883
+    },
+    {
+      "id": "linear",
+      "label": "Linear",
+      "url": "https://linear.app",
+      "designer": "Karri Saarinen / Linear Design",
+      "v_det": 0.4868,
+      "slop_prob": 0.9447
+    }
+  ],
+  "variants": {
+    "blind_a": {
+      "scoring_mode": "neural_ensemble",
+      "scores": {
+        "total_monotonic": 1.9191,
+        "v_det_craft": 1.0,
+        "u_taste_proxy": 0.9005,
+        "u_maya_anti_slop": 0.2004,
+        "slop_density_prior": 0.9994
+      },
+      "neural": {
+        "craft_pred": 0.9207,
+        "craft_uncertainty": 0.0077,
+        "slop_prob": 0.9994,
+        "human_taste_loaded": true,
+        "taste_target_source": "workspace_32d",
+        "device": "cuda"
+      },
+      "n_findings": 0,
+      "n_warnings": 0,
+      "finding_counts": {},
+      "critique": {
+        "craft_repairs": [],
+        "taste_shifts": [
+          "Align surface tokens toward `Warm Paper Docs` (bg oklch(0.99 0.005 90), accent oklch(0.22 0.012 260))."
+        ],
+        "slop_repulsions": [
+          "High template/gradient clich\u00e9 score detected; diverge from centered 3-card gradient SaaS layout."
+        ]
+      }
+    },
+    "planish_r1": {
+      "scoring_mode": "neural_ensemble",
+      "scores": {
+        "total_monotonic": 2.3206,
+        "v_det_craft": 1.0,
+        "u_taste_proxy": 0.9818,
+        "u_maya_anti_slop": 0.8273,
+        "slop_density_prior": 0.2159
+      },
+      "neural": {
+        "craft_pred": 0.971,
+        "craft_uncertainty": 0.0037,
+        "slop_prob": 0.2159,
+        "human_taste_loaded": true,
+        "taste_target_source": "workspace_32d",
+        "device": "cuda"
+      },
+      "n_findings": 0,
+      "n_warnings": 0,
+      "finding_counts": {},
+      "critique": {
+        "craft_repairs": [],
+        "taste_shifts": [
+          "Align surface tokens toward `Warm Paper Docs` (bg oklch(0.99 0.005 90), accent oklch(0.22 0.012 260))."
+        ],
+        "slop_repulsions": []
+      }
+    },
+    "planish_r2": {
+      "scoring_mode": "neural_ensemble",
+      "scores": {
+        "total_monotonic": 2.0574,
+        "v_det_craft": 1.0,
+        "u_taste_proxy": 0.9498,
+        "u_maya_anti_slop": 0.3638,
+        "slop_density_prior": 0.7953
+      },
+      "neural": {
+        "craft_pred": 0.9478,
+        "craft_uncertainty": 0.0048,
+        "slop_prob": 0.7953,
+        "human_taste_loaded": true,
+        "taste_target_source": "workspace_32d",
+        "device": "cuda"
+      },
+      "n_findings": 0,
+      "n_warnings": 0,
+      "finding_counts": {},
+      "critique": {
+        "craft_repairs": [],
+        "taste_shifts": [
+          "Align surface tokens toward `Warm Paper Docs` (bg oklch(0.99 0.005 90), accent oklch(0.22 0.012 260))."
+        ],
+        "slop_repulsions": [
+          "High template/gradient clich\u00e9 score detected; diverge from centered 3-card gradient SaaS layout."
+        ]
+      }
+    }
+  },
+  "selected_planish_variant": "planish_r1"
+}

@@ -145,7 +145,23 @@ Four concrete adjustments triggered by real data in Pilot 0.5A and 0.5B:
   - `planish_v02_joint` (32-d, single global `taste_pref_vec`): consensus jumped to **`62.53%`** (contested `57.93%`) while preserving Phase 2A guardrails (`Craft AUROC 0.981`, `Disentanglement 9.43`, `Slop within_aes 0.964`, `SS Craft diff 0.041`), **but** a single shared `taste_pref_vec` collapsed private per-designer axes (`62.45%`, `p=0.795`).
 - **Honest Promotion Gate**: `planish_ui_phase2b_exp.safetensors` was NOT promoted over Phase 2A v2 (`promoted=False`). Next step (Phase 2C): train with **per-evaluator vectors `w_u`** (pluralistic loss instead of 1 global vector) on `TASTE` + scale `arena-webdev-preferences` from `69` to `300-500` rendered pairs.
 
-## 10. Pause / Reopen Criteria
+## 10. Phase 2C, 2D, 2E & `v0.2.0` Dual-Checkpoint HF Release
+
+- **Scaled `lmarena-ai/arena-webdev-preferences` (`CC-BY-4.0`)**: `480` non-tie rows -> `296/297` Vite builds (`99.7%`), `293` usable pairs (`112` craft-matched, `test=89`, `cm_test=34`). `phase2a_v2_frozen_bt` hit **`58.43%`** vs `44.94%` `craft_only_vdet` (`p = 0.0054`).
+- **`purvanshi/TASTE` Leakage Audit**: Phase 2B's `prompt_id` split leaked `488/496` test images (`98.39%`, `6,360/6,600` test pairs) across `160` disjoint connected components. All Phase 2C, 2D, and 2E numbers use strict `image_group_id` splits (`0%` overlap, `test=6,570`, `5,400` contested).
+- **Phase 2D (`planish_ui_human_taste.safetensors`)**: Frozen CB-whitened (`gamma=500`) pluralistic basis (`20` dims) plus generalized Fisher `SS/CB` vectors (`12` dims) plus `taste_refine` residual (`2,176` params/member). Hit **`59.13%` `proto`** (`56.81%` contested, **`p = 0.0018`** vs 768-d `raw_siglip` `57.40%`) and **`58.46%` `bt_probe`** (`56.06%` contested), beating single-vector ablation (`55.80%`, `p = 7.97e-13`).
+- **Phase 2E Block-Split Ablation**: Proved the Pareto floor of one shared 32-d `L2` sphere (`[:20]` kept `58.26%` `proto`, full `[:32]` dropped to `56.56%` and `dis = 5.02`). Shipped **two dedicated `K=5` checkpoints** live at `https://huggingface.co/codepawl/planish` (`planish_ui_permissive.safetensors` + `planish_ui_human_taste.safetensors`).
+- **Packaging & Runtime Upgrades**: Bundled `fixtures/calibration/exemplar_embeddings.json` (`12` x `32-d`), enabled HF auto-download with `PLANISH_OFFLINE=1` opt-out, wired 32-d `taste_32d_json` updates into `TasteStore.record_choice` + `anchor_taste_embedding`, and fixed Windows SQLite handle closing in `_connect()`.
+
+## 11. `M_canon` Frontier Bank & Phase 3 Visual A/B (`linear.app`)
+
+- **Real Frontier `M_canon` (`fixtures/calibration/m_canon.json`)**: Captured `15/15` frontier sites (`linear`, `stripe`, `vercel`, `raycast`, `teenage_engineering`, `rauno`, `emilkowalski`, `cursor`, `resend`, `anthropic`, `fly`, `basecamp`, `gumroad`, `poolsuite`, `astro`). Honest distribution-shift finding: when scored without HTML DOM stats (`html_path=None`), the Phase 2A Slop head correctly scored minimal sites low (`emilkowalski 0.002`, `rauno 0.009`, `teenage_engineering 0.030`, `vercel 0.188`) but fired high (`0.91-0.999`) on dense real marketing pages (`linear`, `stripe`, `raycast`, `resend`, `astro`). Phase 4 should retrain Slop without relying on `dom_stats` zeros at URL-only inference.
+- **Phase 3 `linear.app` A/B (`research/results/phase3_ab_linear.json`, anchored to live `linear.app` 32-d `z_u`)**:
+  - `blind_a` (naive purple SaaS LLM baseline): `v_det=1.000`, `craft_pred=0.9207`, `slop=0.9994`, `u_taste=0.9005`, `total=1.9191`.
+  - `planish_r1` (Best-of-N winner): `v_det=1.000`, `craft_pred=0.9710`, **`slop=0.2159`**, **`u_taste=0.9818`**, **`total=2.3206`** (`+0.4015`).
+  - `planish_r2` (tighter hero + shadow, caught as regression by scorer): `v_det=1.000`, `craft_pred=0.9478`, `slop=0.7953`, `u_taste=0.9498`, `total=2.0574`.
+
+## 12. Pause / Reopen Criteria
 
 - **Pause / Revise Text Branch** if frozen + fine-tuned representations cannot clear length-only and consensus-only shortcuts by a statistically significant margin on `Personalized-RewardBench` and `PRISM`.
 - **Pause / Revise Dual-View Slop** if wireframe DINOv2 + DOM box-tree stats fail to separate templated SaaS clones from distinct layouts better than RGB-only embeddings on real `AesCode` / `OpenDesign` renders.

@@ -14,6 +14,7 @@ from PIL import Image
 from planish.hub import (
     DEFAULT_CHECKPOINT_NAME,
     HUMAN_TASTE_CHECKPOINT_NAME,
+    is_offline_mode,
     resolve_checkpoint,
 )
 from planish.ui_features import (
@@ -61,8 +62,9 @@ class PlanishUIScorer:
     ) -> bool:
         """Lazily load primary and optional human-taste ensembles plus vision backbones."""
         target_path: Path | None = checkpoint_path
+        allow_download = not is_offline_mode()
         if target_path is None:
-            status = resolve_checkpoint(DEFAULT_CHECKPOINT_NAME, allow_download=False)
+            status = resolve_checkpoint(DEFAULT_CHECKPOINT_NAME, allow_download=allow_download)
             if not status.checkpoint_available or not status.checkpoint_path:
                 self.unavailable_reason = status.note
                 return False
@@ -77,7 +79,7 @@ class PlanishUIScorer:
             if human_taste_checkpoint_path.is_file():
                 human_target = human_taste_checkpoint_path
         elif checkpoint_path is None:
-            human_status = resolve_checkpoint(HUMAN_TASTE_CHECKPOINT_NAME, allow_download=False)
+            human_status = resolve_checkpoint(HUMAN_TASTE_CHECKPOINT_NAME, allow_download=allow_download)
             if human_status.checkpoint_available and human_status.checkpoint_path:
                 candidate = Path(human_status.checkpoint_path)
                 if candidate.is_file():

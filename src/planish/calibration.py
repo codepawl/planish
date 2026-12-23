@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import shutil
@@ -54,20 +55,63 @@ def _style_vector(template: dict[str, object]) -> np.ndarray:
     return np.array([float(coords[axis]) for axis in AXES], dtype=np.float64)
 
 
+def load_exemplar_embeddings(path: Path | None = None) -> dict[str, dict[str, object]]:
+    """Load bundled 32-dim exemplar embeddings generated from the calibration catalog."""
+    resolved = path or (get_repo_root() / "fixtures" / "calibration" / "exemplar_embeddings.json")
+    if not resolved.is_file():
+        return {}
+    payload = json.loads(resolved.read_text(encoding="utf-8"))
+    entries = payload.get("exemplars", {})
+    return dict(entries) if isinstance(entries, dict) else {}
+
+
+def load_m_canon(path: Path | None = None) -> list[dict[str, object]]:
+    """Load real frontier reference metadata and 32-dim embeddings (`m_canon.json`)."""
+    resolved = path or (get_repo_root() / "fixtures" / "calibration" / "m_canon.json")
+    if not resolved.is_file():
+        return []
+    payload = json.loads(resolved.read_text(encoding="utf-8"))
+    sites = payload.get("sites", [])
+    return list(sites) if isinstance(sites, list) else []
+
+
+def _normalize_vector(vector: np.ndarray) -> np.ndarray | None:
+    norm = float(np.linalg.norm(vector))
+    if norm <= 1e-8:
+        return None
+    return (vector / norm).astype(np.float64)
+
+
 class TasteStore:
     """SQLite-backed per-workspace, per-context taste state for `planish`."""
 
-    def __init__(self, db_path: Path | None = None, catalog_path: Path | None = None) -> None:
+    def __init__(
+        self,
+        db_path: Path | None = None,
+        catalog_path: Path | None = None,
+        exemplar_embeddings_path: Path | None = None,
+        m_canon_path: Path | None = None,
+    ) -> None:
         self.db_path = db_path or get_state_db_path()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.catalog = load_catalog(catalog_path)
         self.catalog_by_id = {str(item["id"]): item for item in self.catalog}
+        self.exemplar_embeddings = load_exemplar_embeddings(exemplar_embeddings_path)
+        self.m_canon = load_m_canon(m_canon_path)
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         connection = sqlite3.connect(self.db_path)
         connection.row_factory = sqlite3.Row
-        return connection
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     def _init_schema(self) -> None:
         with self._connect() as connection:
@@ -80,11 +124,20 @@ class TasteStore:
                     uncertainty_json TEXT NOT NULL,
                     seen_pairs_json TEXT NOT NULL,
                     step INTEGER NOT NULL DEFAULT 0,
+                    taste_32d_json TEXT NOT NULL DEFAULT '[]',
                     updated_at REAL NOT NULL,
                     PRIMARY KEY (workspace_id, context)
                 )
                 """
             )
+            columns = {
+                str(row["name"])
+                for row in connection.execute("PRAGMA table_info(taste_profiles)").fetchall()
+            }
+            if "taste_32d_json" not in columns:
+                connection.execute(
+                    "ALTER TABLE taste_profiles ADD COLUMN taste_32d_json TEXT NOT NULL DEFAULT '[]'"
+                )
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS taste_choices (
@@ -168,6 +221,74 @@ class TasteStore:
                     time.time(),
                 ),
             )
+
+    def _load_taste_32d(self, workspace_id: str, context: str) -> np.ndarray | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT taste_32d_json FROM taste_profiles WHERE workspace_id = ? AND context = ?",
+                (workspace_id, context),
+            ).fetchone()
+        if row is None:
+            return None
+        parsed = json.loads(row["taste_32d_json"] or "[]")
+        if not isinstance(parsed, list) or len(parsed) != 32:
+            return None
+        return _normalize_vector(np.array(parsed, dtype=np.float64))
+
+    def _save_taste_32d(self, workspace_id: str, context: str, vector: np.ndarray) -> None:
+        unit_vec = _normalize_vector(vector)
+        if unit_vec is None:
+            return
+        encoded = json.dumps([round(float(value), 6) for value in unit_vec])
+        with self._connect() as connection:
+            existing = connection.execute(
+                "SELECT 1 FROM taste_profiles WHERE workspace_id = ? AND context = ?",
+                (workspace_id, context),
+            ).fetchone()
+            if existing is None:
+                latent = np.zeros(len(AXES), dtype=np.float64)
+                uncertainty = np.ones(len(AXES), dtype=np.float64)
+                connection.execute(
+                    """
+                    INSERT INTO taste_profiles (
+                        workspace_id, context, latent_json, uncertainty_json,
+                        seen_pairs_json, step, taste_32d_json, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        workspace_id,
+                        context,
+                        json.dumps(latent.tolist()),
+                        json.dumps(uncertainty.tolist()),
+                        "[]",
+                        0,
+                        encoded,
+                        time.time(),
+                    ),
+                )
+            else:
+                connection.execute(
+                    "UPDATE taste_profiles SET taste_32d_json = ?, updated_at = ? "
+                    "WHERE workspace_id = ? AND context = ?",
+                    (encoded, time.time(), workspace_id, context),
+                )
+
+    def anchor_taste_embedding(
+        self,
+        workspace_id: str,
+        embedding: list[float] | np.ndarray,
+        *,
+        context: str = "general",
+    ) -> list[float]:
+        """Anchor workspace `(workspace_id, context)` to a unit-normalized 32-dim taste vector."""
+        vector_array = np.asarray(embedding, dtype=np.float64).reshape(-1)
+        if vector_array.shape[0] != 32:
+            raise ValueError(f"Expected 32-dim embedding, got shape {vector_array.shape}")
+        unit_vec = _normalize_vector(vector_array)
+        if unit_vec is None:
+            raise ValueError("Cannot anchor a zero-norm embedding.")
+        self._save_taste_32d(workspace_id, context, unit_vec)
+        return [float(value) for value in unit_vec.tolist()]
 
     def _confidence(self, uncertainty: np.ndarray) -> float:
         mean_uncertainty = float(np.mean(np.clip(uncertainty, 0.0, 1.0)))
@@ -308,6 +429,17 @@ class TasteStore:
         step += 1
 
         self._save_profile(workspace_id, context, latent, uncertainty, seen_pairs, step)
+        has_taste_32d = self._load_taste_32d(workspace_id, context) is not None
+        if normalized_winner in ("a", "b") and id_a in self.exemplar_embeddings and id_b in self.exemplar_embeddings:
+            emb_a = np.array(self.exemplar_embeddings[id_a]["taste_embedding"], dtype=np.float64)
+            emb_b = np.array(self.exemplar_embeddings[id_b]["taste_embedding"], dtype=np.float64)
+            if emb_a.shape[0] == 32 and emb_b.shape[0] == 32:
+                delta_32 = (emb_a - emb_b) if normalized_winner == "a" else (emb_b - emb_a)
+                current_32 = self._load_taste_32d(workspace_id, context)
+                updated_32 = delta_32 if current_32 is None else (current_32 + 0.5 * delta_32)
+                self._save_taste_32d(workspace_id, context, updated_32)
+                has_taste_32d = self._load_taste_32d(workspace_id, context) is not None
+
         with self._connect() as connection:
             connection.execute(
                 """
@@ -328,6 +460,7 @@ class TasteStore:
             "recommended_steps": RECOMMENDED_STEPS,
             "converged": step >= RECOMMENDED_STEPS or confidence >= 0.72,
             "confidence": confidence,
+            "has_taste_32d": has_taste_32d,
             "taste_vector": {axis: round(float(latent[i]), 4) for i, axis in enumerate(AXES)},
             "uncertainty": {axis: round(float(uncertainty[i]), 4) for i, axis in enumerate(AXES)},
         }
@@ -379,6 +512,36 @@ class TasteStore:
             anti_slop_rules.append("Prefer hairline tonal shifts and spacing rhythm over drop shadows and glassmorphism.")
 
         profile_dict = {axis: round(float(target[i]), 4) for i, axis in enumerate(AXES)}
+        canon_references: list[dict[str, object]] = []
+        target_32d = self._load_taste_32d(workspace_id, context)
+        if target_32d is None:
+            top_id = str(top_exemplars[0]["id"])
+            if top_id in self.exemplar_embeddings:
+                target_32d = _normalize_vector(
+                    np.array(self.exemplar_embeddings[top_id]["taste_embedding"], dtype=np.float64)
+                )
+        if self.m_canon and target_32d is not None:
+            ranked_canon: list[tuple[float, dict[str, object]]] = []
+            for site in self.m_canon:
+                site_vec = _normalize_vector(np.array(site.get("taste_embedding", []), dtype=np.float64))
+                if site_vec is None or site_vec.shape[0] != 32:
+                    continue
+                slop_val = float(site.get("slop_prob", 0.5))
+                sim = float(np.dot(target_32d, site_vec)) - 0.30 * slop_val
+                ranked_canon.append((sim, site))
+            ranked_canon.sort(key=lambda pair: pair[0], reverse=True)
+            for _, site in ranked_canon[:2]:
+                canon_references.append(
+                    {
+                        "id": site["id"],
+                        "label": site["label"],
+                        "url": site["url"],
+                        "designer": site["designer"],
+                        "v_det": site["v_det"],
+                        "slop_prob": site["slop_prob"],
+                    }
+                )
+
         prompt_summary = (
             f"Design context: {context}. "
             f"Reference direction: {top_exemplars[0]['label']} (secondary: {top_exemplars[1]['label']}). "
@@ -388,7 +551,7 @@ class TasteStore:
             f"Constraints: {'; '.join(anti_slop_rules[:3])}"
         )
 
-        return {
+        brief_payload: dict[str, object] = {
             "workspace_id": workspace_id,
             "context": context,
             "step": step,
@@ -403,6 +566,9 @@ class TasteStore:
             "anti_slop_rules": anti_slop_rules,
             "prompt_brief": prompt_summary,
         }
+        if canon_references:
+            brief_payload["canon_references"] = canon_references
+        return brief_payload
 
     def score_render(
         self,
@@ -496,19 +662,34 @@ class TasteStore:
                     f_craft = 0.70 * v_det + 0.30 * craft_pred
                     unc_penalty = 0.25 * craft_uncertainty
 
+                    candidate_emb = _normalize_vector(np.array(neural_result["taste_embedding"], dtype=np.float64))
                     exemplar = dict(brief["exemplars"][0])
                     exemplar_id = str(exemplar["id"])
                     exemplar_html = Path(str(exemplar["html_path"]))
                     exemplar_png = (
                         get_repo_root() / "data" / "aescode_slice" / "proofs" / f"cal_{exemplar_html.stem}" / "desktop-light.png"
                     )
-                    if exemplar_png.is_file():
-                        candidate_emb = np.array(neural_result["taste_embedding"], dtype=np.float64)
-                        exemplar_emb = np.array(
-                            scorer.get_cached_taste_embedding(exemplar_png, html_path=exemplar_html),
-                            dtype=np.float64,
+                    target_emb: np.ndarray | None = self._load_taste_32d(workspace_id, context)
+                    taste_target_source = "fallback_default"
+                    if target_emb is not None:
+                        taste_target_source = "workspace_32d"
+                    elif exemplar_id in self.exemplar_embeddings:
+                        bundled_vec = self.exemplar_embeddings[exemplar_id].get("taste_embedding", [])
+                        target_emb = _normalize_vector(np.array(bundled_vec, dtype=np.float64))
+                        if target_emb is not None:
+                            taste_target_source = "bundled_exemplar"
+                    elif exemplar_png.is_file():
+                        target_emb = _normalize_vector(
+                            np.array(
+                                scorer.get_cached_taste_embedding(exemplar_png, html_path=exemplar_html),
+                                dtype=np.float64,
+                            )
                         )
-                        u_taste = float(np.clip(0.5 * (1.0 + float(np.dot(candidate_emb, exemplar_emb))), 0.0, 1.0))
+                        if target_emb is not None:
+                            taste_target_source = "local_proof"
+
+                    if candidate_emb is not None and target_emb is not None and target_emb.shape[0] == candidate_emb.shape[0]:
+                        u_taste = float(np.clip(0.5 * (1.0 + float(np.dot(candidate_emb, target_emb))), 0.0, 1.0))
 
                     scoring_mode = "neural_ensemble"
                     neural_payload = {
@@ -516,6 +697,7 @@ class TasteStore:
                         "craft_uncertainty": round(craft_uncertainty, 4),
                         "slop_prob": round(slop_score, 4),
                         "human_taste_loaded": bool(neural_result.get("human_taste_loaded", False)),
+                        "taste_target_source": taste_target_source,
                         "device": str(neural_result["device"]),
                     }
 

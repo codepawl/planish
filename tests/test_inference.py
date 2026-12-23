@@ -95,3 +95,33 @@ def test_dual_checkpoint_human_taste_smoke() -> None:
     assert len(result["taste_embedding"]) == 32
     assert len(result["style_embedding"]) == 32
     assert result["taste_embedding"] != result["style_embedding"]
+
+
+def test_offline_mode_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    from planish.hub import is_offline_mode
+
+    monkeypatch.delenv("PLANISH_OFFLINE", raising=False)
+    assert is_offline_mode() is False
+    monkeypatch.setenv("PLANISH_OFFLINE", "1")
+    assert is_offline_mode() is True
+
+
+def test_resolve_checkpoint_auto_download_flag(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import types
+
+    calls: list[bool] = []
+
+    def fake_download(*, repo_id: str, filename: str, local_files_only: bool) -> str:
+        calls.append(local_files_only)
+        target = tmp_path / filename
+        target.write_bytes(b"ok")
+        return str(target)
+
+    monkeypatch.delenv("PLANISH_CHECKPOINT", raising=False)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(hf_hub_download=fake_download))
+    status_online = resolve_checkpoint("missing_online_test.safetensors", allow_download=True)
+    assert status_online.checkpoint_available is True
+    assert calls[-1] is False
+    status_offline = resolve_checkpoint("missing_online_test.safetensors", allow_download=False)
+    assert status_offline.checkpoint_available is True
+    assert calls[-1] is True

@@ -35,6 +35,11 @@ def get_hf_repo_id() -> str:
     return override if override else DEFAULT_HF_REPO
 
 
+def is_offline_mode() -> bool:
+    """Return True when `PLANISH_OFFLINE=1` disables Hugging Face Hub downloads."""
+    return os.environ.get("PLANISH_OFFLINE", "").strip() == "1"
+
+
 def _find_local_checkpoint(filename: str) -> Path | None:
     if filename == HUMAN_TASTE_CHECKPOINT_NAME:
         env_override = os.environ.get("PLANISH_HUMAN_TASTE_CHECKPOINT", "").strip()
