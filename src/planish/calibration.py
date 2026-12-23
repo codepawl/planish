@@ -7,6 +7,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -410,8 +411,9 @@ class TasteStore:
         context: str = "general",
         *,
         loupe_bin: str | None = None,
+        use_neural: bool = True,
     ) -> dict[str, object]:
-        """Run `loupe` (when available) and return monotonic craft score + 3 critique channels."""
+        """Run `loupe` and optionally score rendered pixels with `PlanishUIEnsemble`."""
         target = str(html_or_url).strip()
         is_url = target.startswith(("http://", "https://"))
         resolved_loupe = _resolve_loupe_command(loupe_bin)
@@ -424,61 +426,107 @@ class TasteStore:
                 "error": "loupe binary not found. Set LOUPE_BIN or install @codepawlhq/loupe.",
             }
 
+        neural_enabled = bool(use_neural) and os.environ.get("PLANISH_DISABLE_NEURAL", "") != "1"
         flag = "--url" if is_url else "--file"
-        command = [
-            *resolved_loupe,
-            flag,
-            target,
-            "--no-crawl",
-            "--viewports",
-            "desktop",
-            "--format",
-            "json",
-        ]
-        try:
-            completed = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=45,
-            )
-        except subprocess.TimeoutExpired:
-            return {
-                "workspace_id": workspace_id,
-                "context": context,
-                "target": target,
-                "loupe_available": True,
-                "error": "loupe timed out after 45s.",
-            }
 
-        raw_stdout = completed.stdout.strip()
-        if not raw_stdout:
-            return {
-                "workspace_id": workspace_id,
-                "context": context,
-                "target": target,
-                "loupe_available": True,
-                "error": f"loupe returned empty stdout: {completed.stderr[:240]}",
-            }
-        payload = json.loads(raw_stdout)
-        craft = compute_loupe_vdet(payload)
-        v_det = float(craft["v_det"])
+        with tempfile.TemporaryDirectory(prefix="planish_loupe_") as proof_dir_str:
+            proof_dir = Path(proof_dir_str)
+            command = [
+                *resolved_loupe,
+                flag,
+                target,
+                "--no-crawl",
+                "--viewports",
+                "desktop",
+                "--format",
+                "json",
+            ]
+            if neural_enabled:
+                command.extend(["--proof", str(proof_dir), "--themes", "light", "--dpr", "1", "--wait", "600"])
+            try:
+                completed = subprocess.run(
+                    command,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=45,
+                )
+            except subprocess.TimeoutExpired:
+                return {
+                    "workspace_id": workspace_id,
+                    "context": context,
+                    "target": target,
+                    "loupe_available": True,
+                    "error": "loupe timed out after 45s.",
+                }
 
-        # Lightweight HTML structural cliché prior when scoring a local HTML file.
-        slop_prior = 0.25
-        if not is_url and Path(target).is_file():
-            stats = extract_html_structural_stats(Path(target))
-            # stats: [cards, badges, gradient, col_3_grid, centered_hero, ...]
-            struct_slop = float(np.clip(0.5 * stats[3] + 0.3 * stats[0] + 0.2 * stats[4], 0.0, 1.0))
-            surf_slop = float(np.clip(0.6 * stats[2] + 0.4 * stats[1], 0.0, 1.0))
-            slop_prior = float(fuse_dual_density(struct_slop, surf_slop, mode="weighted", weight_struct=0.65))
+            raw_stdout = completed.stdout.strip()
+            if not raw_stdout:
+                return {
+                    "workspace_id": workspace_id,
+                    "context": context,
+                    "target": target,
+                    "loupe_available": True,
+                    "error": f"loupe returned empty stdout: {completed.stderr[:240]}",
+                }
+            payload = json.loads(raw_stdout)
+            craft = compute_loupe_vdet(payload)
+            v_det = float(craft["v_det"])
 
-        brief = self.export_brief(workspace_id, context)
-        u_taste = 0.5
-        u_maya = float(max(0.0, 1.0 - 0.8 * slop_prior))
-        total_score = float(monotonic_lexicographic_score(v_det, u_taste, u_maya, tau_c=0.75))
+            brief = self.export_brief(workspace_id, context)
+            html_path = Path(target) if (not is_url and Path(target).is_file()) else None
+            desktop_png = proof_dir / "desktop-light.png"
+            neural_payload: dict[str, object] | None = None
+            scoring_mode = "heuristic_fallback"
+            slop_score = 0.25
+            f_craft = v_det
+            u_taste = 0.5
+            unc_penalty = 0.0
+
+            if neural_enabled and desktop_png.is_file():
+                from planish.inference import get_ui_scorer
+
+                scorer = get_ui_scorer()
+                if scorer.load():
+                    neural_result = scorer.score_image(desktop_png, html_path=html_path)
+                    craft_pred = float(neural_result["craft_pred"])
+                    craft_uncertainty = float(neural_result["craft_uncertainty"])
+                    slop_score = float(neural_result["slop_prob"])
+                    f_craft = 0.70 * v_det + 0.30 * craft_pred
+                    unc_penalty = 0.25 * craft_uncertainty
+
+                    exemplar = dict(brief["exemplars"][0])
+                    exemplar_id = str(exemplar["id"])
+                    exemplar_html = Path(str(exemplar["html_path"]))
+                    exemplar_png = (
+                        get_repo_root() / "data" / "aescode_slice" / "proofs" / f"cal_{exemplar_html.stem}" / "desktop-light.png"
+                    )
+                    if exemplar_png.is_file():
+                        candidate_emb = np.array(neural_result["taste_embedding"], dtype=np.float64)
+                        exemplar_emb = np.array(
+                            scorer.get_cached_taste_embedding(exemplar_png, html_path=exemplar_html),
+                            dtype=np.float64,
+                        )
+                        u_taste = float(np.clip(0.5 * (1.0 + float(np.dot(candidate_emb, exemplar_emb))), 0.0, 1.0))
+
+                    scoring_mode = "neural_ensemble"
+                    neural_payload = {
+                        "craft_pred": round(craft_pred, 4),
+                        "craft_uncertainty": round(craft_uncertainty, 4),
+                        "slop_prob": round(slop_score, 4),
+                        "device": str(neural_result["device"]),
+                    }
+
+            if scoring_mode != "neural_ensemble" and html_path is not None:
+                stats = extract_html_structural_stats(html_path)
+                # stats: [cards, badges, gradient, col_3_grid, centered_hero, ...]
+                struct_slop = float(np.clip(0.5 * stats[3] + 0.3 * stats[0] + 0.2 * stats[4], 0.0, 1.0))
+                surf_slop = float(np.clip(0.6 * stats[2] + 0.4 * stats[1], 0.0, 1.0))
+                slop_score = float(fuse_dual_density(struct_slop, surf_slop, mode="weighted", weight_struct=0.65))
+
+            u_maya = float(max(0.0, 1.0 - 0.8 * slop_score))
+            total_score = float(monotonic_lexicographic_score(f_craft, u_taste, u_maya, tau_c=0.75) - unc_penalty)
 
         craft_repairs = [
             f"Fix {count} `{kind}` finding(s) reported by loupe."
@@ -490,21 +538,22 @@ class TasteStore:
         ]
         slop_repulsions = (
             ["High template/gradient cliché score detected; diverge from centered 3-card gradient SaaS layout."]
-            if slop_prior >= 0.55
+            if slop_score >= 0.55
             else []
         )
 
-        return {
+        result: dict[str, object] = {
             "workspace_id": workspace_id,
             "context": context,
             "target": target,
             "loupe_available": True,
+            "scoring_mode": scoring_mode,
             "scores": {
                 "total_monotonic": round(total_score, 4),
                 "v_det_craft": round(v_det, 4),
                 "u_taste_proxy": round(u_taste, 4),
                 "u_maya_anti_slop": round(u_maya, 4),
-                "slop_density_prior": round(slop_prior, 4),
+                "slop_density_prior": round(slop_score, 4),
             },
             "craft": craft,
             "critique": {
@@ -513,6 +562,9 @@ class TasteStore:
                 "slop_repulsions": slop_repulsions,
             },
         }
+        if neural_payload is not None:
+            result["neural"] = neural_payload
+        return result
 
 
 def _resolve_loupe_command(explicit_bin: str | None = None) -> list[str] | None:

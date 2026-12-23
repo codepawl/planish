@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from pathlib import Path
+
 DEFAULT_HF_REPO = "codepawl/planish"
 OPEN_BACKBONES = {
     "struct": "facebook/dinov2-small",
     "surf": "google/siglip-base-patch16-224",
-    "text": "BAAI/bge-small-en-v1.5",
+    "text": "Qwen/Qwen3-Embedding-0.6B",
 }
 
 
@@ -31,16 +33,50 @@ def get_hf_repo_id() -> str:
     return override if override else DEFAULT_HF_REPO
 
 
-def resolve_checkpoint(filename: str = "planish_head.safetensors", *, allow_download: bool = False) -> HubStatus:
-    """Check for a trained `planish` checkpoint on local cache or HF Hub.
+def _find_local_checkpoint(filename: str) -> Path | None:
+    env_override = os.environ.get("PLANISH_CHECKPOINT", "").strip()
+    candidates: list[Path] = []
+    if env_override:
+        candidates.append(Path(env_override).expanduser())
+    repo_root = Path(__file__).resolve().parents[2]
+    candidates.append(repo_root / "data" / "artifacts" / filename)
+    candidates.append(Path.home() / ".planish" / "checkpoints" / filename)
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    return None
+
+
+def resolve_checkpoint(
+    filename: str = "planish_ui_permissive.safetensors",
+    *,
+    allow_download: bool = False,
+) -> HubStatus:
+    """Check for a trained `planish` checkpoint locally first, then HF Hub.
 
     Falls back cleanly to frozen open backbones when no trained checkpoint has
     been published yet or when `huggingface_hub` is not installed.
     """
     repo_id = get_hf_repo_id()
+    local_path = _find_local_checkpoint(filename)
     try:
         from huggingface_hub import hf_hub_download
+        hub_installed = True
     except ImportError:
+        hf_hub_download = None
+        hub_installed = False
+
+    if local_path is not None:
+        return HubStatus(
+            repo_id=repo_id,
+            checkpoint_available=True,
+            checkpoint_path=str(local_path),
+            backbones=dict(OPEN_BACKBONES),
+            huggingface_hub_installed=hub_installed,
+            note=f"Loaded local checkpoint {local_path.name}.",
+        )
+
+    if not hub_installed or hf_hub_download is None:
         return HubStatus(
             repo_id=repo_id,
             checkpoint_available=False,

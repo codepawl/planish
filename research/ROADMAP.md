@@ -131,7 +131,21 @@ Four concrete adjustments triggered by real data in Pilot 0.5A and 0.5B:
   - **Epistemic uncertainty**: `aes 0.0093` vs `cal 0.0032` (`2.96x`).
   - **GPU latency**: **`0.022 ms/page`** (`3.80 MB` `.safetensors`, dry-run verified, HF upload awaits owner approval).
 
-## 9. Pause / Reopen Criteria
+## 9. Phase 2B Findings (Runtime Inference Wiring + Real Human Web & Designer Taste)
+
+- **Runtime Wiring (Track A)**: Implemented lazy-loading `PlanishUIScorer` (`src/planish/inference.py`), local-first checkpoint discovery (`src/planish/hub.py`), and `TasteStore.score_render(..., use_neural=True)` integration with exemplar cosine `u_taste_proxy` + ensemble LCB uncertainty penalty + automatic zero-PyTorch fallback (`17/17` pytest pass with CUDA, `16 passed / 1 skipped` without `transformers`).
+- **Real Human Web Preferences (`lmarena-ai/arena-webdev-preferences`, `CC-BY-4.0`)**: Shared Vite pool built **`70/71` eligible pairs (`98.6%` build yield, `33` skipped for unsupported deps like `three`)**. `loupe` rendered **`69` usable pairs (`errors=0`, `blanks=1`, `11` craft-matched)**. Strict `70/30` `session_id`-grouped split (`test=21`, `cm_test=5`, statistically underpowered):
+  - `phase2a_v2_frozen_bt`: **`57.14%`** (`cm 60.0%`, McNemar vs craft `p=0.454`, vs SigLIP `p=0.125`).
+  - `planish_v02_joint_bt`: `47.62%` (`cm 60.0%`, `p=0.791`).
+  - `craft_only_vdet`: `40.48%` (`cm 50.0%`).
+  - `raw_siglip_bt`: `38.10%` (`cm 40.0%`).
+- **Pro Graphic Designer Private Taste (`purvanshi/TASTE`, `MIT`, `644/644` images, `21,810` pairs, strict `70/30` `prompt_id`-grouped split: `test=6,600`, `contested_test=5,450`)**:
+  - `raw_siglip` (768-d): consensus **`62.41%`** (contested `58.61%`) vs **per-designer `z_u` `64.36%` (`p=0.00067`)**, contested **`61.49%` (`+2.88%`, `p=8.95e-6`)**.
+  - `phase2a_v2_frozen` (32-d, trained only on 4 CSS themes): consensus `52.11%` (contested `51.45%`), per-designer `52.58%` (`p=0.489`).
+  - `planish_v02_joint` (32-d, single global `taste_pref_vec`): consensus jumped to **`62.53%`** (contested `57.93%`) while preserving Phase 2A guardrails (`Craft AUROC 0.981`, `Disentanglement 9.43`, `Slop within_aes 0.964`, `SS Craft diff 0.041`), **but** a single shared `taste_pref_vec` collapsed private per-designer axes (`62.45%`, `p=0.795`).
+- **Honest Promotion Gate**: `planish_ui_phase2b_exp.safetensors` was NOT promoted over Phase 2A v2 (`promoted=False`). Next step (Phase 2C): train with **per-evaluator vectors `w_u`** (pluralistic loss instead of 1 global vector) on `TASTE` + scale `arena-webdev-preferences` from `69` to `300-500` rendered pairs.
+
+## 10. Pause / Reopen Criteria
 
 - **Pause / Revise Text Branch** if frozen + fine-tuned representations cannot clear length-only and consensus-only shortcuts by a statistically significant margin on `Personalized-RewardBench` and `PRISM`.
 - **Pause / Revise Dual-View Slop** if wireframe DINOv2 + DOM box-tree stats fail to separate templated SaaS clones from distinct layouts better than RGB-only embeddings on real `AesCode` / `OpenDesign` renders.

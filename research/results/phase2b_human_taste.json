@@ -1,0 +1,132 @@
+{
+  "device": "cuda",
+  "elapsed_sec": 166.38,
+  "promoted_as_active_checkpoint": false,
+  "passes_p2a_guardrails": true,
+  "beats_craft_only_webdev": true,
+  "beats_p2a_frozen_webdev": false,
+  "saved_checkpoint": "data\\artifacts\\planish_ui_phase2b_exp.safetensors",
+  "p2a_baseline_v2": {
+    "craft_mae": 0.0811060294508934,
+    "craft_auroc_ge_075": 0.9818266542404473,
+    "cb_n": 33,
+    "cb_taste_dist": 0.04547904431819916,
+    "ss_n": 34,
+    "ss_craft_diff": 0.041182677535449755,
+    "ss_taste_dist": 1.2166720600250889,
+    "disentanglement_ratio": 12.742817743025736,
+    "slop_auroc_within_aes": 0.9642857142857143,
+    "uncertainty_mean_aes": 0.009339766576886177,
+    "uncertainty_mean_cal": 0.0031584789976477623
+  },
+  "p2a_joint_v02": {
+    "craft_mae": 0.0813569501042366,
+    "craft_auroc_ge_075": 0.9813606710158435,
+    "cb_n": 33,
+    "cb_taste_dist": 0.0789641153180238,
+    "ss_n": 34,
+    "ss_craft_diff": 0.04097625087289249,
+    "ss_taste_dist": 1.216122909942094,
+    "disentanglement_ratio": 9.429932558705582,
+    "slop_auroc_within_aes": 0.9642857142857143,
+    "uncertainty_mean_aes": 0.008796591311693192,
+    "uncertainty_mean_cal": 0.002846795367076993
+  },
+  "webdev_arena": {
+    "total_pairs": 69,
+    "train_pairs": 48,
+    "test_pairs": 21,
+    "test_craft_matched_pairs": 5,
+    "craft_only_vdet": {
+      "acc_all": 0.40476190476190477,
+      "acc_craft_matched": 0.5
+    },
+    "raw_siglip_bt": {
+      "acc_all": 0.38095238095238093,
+      "acc_craft_matched": 0.4
+    },
+    "phase2a_v2_frozen_bt": {
+      "acc_all": 0.5714285714285714,
+      "acc_craft_matched": 0.6,
+      "mcnemar_vs_craft": {
+        "a_only": 10,
+        "b_only": 6,
+        "p_value": 0.454498291015625
+      },
+      "mcnemar_vs_siglip": {
+        "a_only": 4,
+        "b_only": 0,
+        "p_value": 0.125
+      }
+    },
+    "planish_v02_joint_bt": {
+      "acc_all": 0.47619047619047616,
+      "acc_craft_matched": 0.6,
+      "mcnemar_vs_craft": {
+        "a_only": 8,
+        "b_only": 6,
+        "p_value": 0.79052734375
+      },
+      "mcnemar_vs_siglip": {
+        "a_only": 2,
+        "b_only": 0,
+        "p_value": 0.5
+      }
+    }
+  },
+  "taste_pro_designers": {
+    "total_images": 644,
+    "total_pairs": 21810,
+    "train_pairs": 15210,
+    "test_pairs": 6600,
+    "test_contested_pairs": 5450,
+    "raw_siglip": {
+      "consensus_acc": 0.6240909090909091,
+      "consensus_contested_acc": 0.5860550458715597,
+      "per_designer_acc": 0.6436363636363637,
+      "per_designer_contested_acc": 0.6148623853211009,
+      "mcnemar_pers_vs_cons": {
+        "a_only": 773,
+        "b_only": 644,
+        "p_value": 0.0006677734905326989
+      },
+      "mcnemar_contested_pers_vs_cons": {
+        "a_only": 697,
+        "b_only": 540,
+        "p_value": 8.950722901464034e-06
+      }
+    },
+    "phase2a_v2_frozen": {
+      "consensus_acc": 0.5210606060606061,
+      "consensus_contested_acc": 0.5144954128440367,
+      "per_designer_acc": 0.5257575757575758,
+      "per_designer_contested_acc": 0.5240366972477064,
+      "mcnemar_pers_vs_cons": {
+        "a_only": 954,
+        "b_only": 923,
+        "p_value": 0.4886641368724462
+      },
+      "mcnemar_contested_pers_vs_cons": {
+        "a_only": 817,
+        "b_only": 765,
+        "p_value": 0.19974569297315206
+      }
+    },
+    "planish_v02_joint": {
+      "consensus_acc": 0.6253030303030302,
+      "consensus_contested_acc": 0.5792660550458716,
+      "per_designer_acc": 0.6245454545454545,
+      "per_designer_contested_acc": 0.5801834862385321,
+      "mcnemar_pers_vs_cons": {
+        "a_only": 116,
+        "b_only": 121,
+        "p_value": 0.7950626579516742
+      },
+      "mcnemar_contested_pers_vs_cons": {
+        "a_only": 99,
+        "b_only": 94,
+        "p_value": 0.7734911416953507
+      }
+    }
+  }
+}
