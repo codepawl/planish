@@ -1,0 +1,450 @@
+{
+  "benchmark": "phase4c_dom_antislop_rebuild",
+  "generator_model": "gemini-4-helium",
+  "thinking_level": "medium",
+  "google_fonts_unlocked": true,
+  "arm_a_reused_from_phase4b": true,
+  "device": "cuda",
+  "human_taste_loaded_all": true,
+  "blank_winner_renders": 0,
+  "refine_gate": {
+    "triggered_count": 2,
+    "accepted_count": 0,
+    "per_site": {
+      "linear": {
+        "triggered": false,
+        "r1_best_tag": "r1_k0",
+        "r1_best_findings": 0,
+        "r1_best_ui_slop": 0.0,
+        "accepted": false
+      },
+      "teenage_engineering": {
+        "triggered": false,
+        "r1_best_tag": "r1_k0",
+        "r1_best_findings": 0,
+        "r1_best_ui_slop": 0.0,
+        "accepted": false
+      },
+      "rauno": {
+        "triggered": true,
+        "r1_best_tag": "r1_k3",
+        "r1_best_findings": 1,
+        "r1_best_ui_slop": 0.0,
+        "accepted": false
+      },
+      "stripe": {
+        "triggered": true,
+        "r1_best_tag": "r1_k3",
+        "r1_best_findings": 3,
+        "r1_best_ui_slop": 0.0,
+        "accepted": false
+      }
+    }
+  },
+  "usage": {
+    "total_calls": 18,
+    "prompt_tokens": 29683,
+    "completion_tokens": 195690,
+    "thoughts_tokens": 29398,
+    "total_tokens": 254771
+  },
+  "fused_profiles": {
+    "linear": {
+      "polarity": "dark",
+      "ground_hex": "#080808",
+      "surface_hex": "#181818",
+      "border_hex": "#26262c",
+      "ink_hex": "#f7f8f8",
+      "accent_hex": "#f7f8f8",
+      "accent_mode": "monochrome",
+      "button_radius": "6px",
+      "font_voice": "sans",
+      "google_font_suggestion": "Inter",
+      "h1_font_size": "44px",
+      "h1_font_weight": "590",
+      "h1_letter_spacing": "-0.44px",
+      "ref_fold_words": 205,
+      "target_word_budget": 265,
+      "ground_source": "pixel_border_fallback"
+    },
+    "teenage_engineering": {
+      "polarity": "light",
+      "ground_hex": "#d8d8d8",
+      "surface_hex": "#cccccc",
+      "border_hex": "#d4d4d8",
+      "ink_hex": "#000000",
+      "accent_hex": "#000000",
+      "accent_mode": "monochrome",
+      "button_radius": "8.66939px",
+      "font_voice": "sans",
+      "google_font_suggestion": "Space Grotesk",
+      "h1_font_size": "16px",
+      "h1_font_weight": "300",
+      "h1_letter_spacing": "normal",
+      "ref_fold_words": 80,
+      "target_word_budget": 140,
+      "ground_source": "pixel_border_fallback"
+    },
+    "rauno": {
+      "polarity": "light",
+      "ground_hex": "#ededed",
+      "surface_hex": "#ffffff",
+      "border_hex": "#e4e4e7",
+      "ink_hex": "#000000",
+      "accent_hex": "#171717",
+      "accent_mode": "monochrome",
+      "button_radius": "6px",
+      "font_voice": "sans",
+      "google_font_suggestion": "Inter",
+      "h1_font_size": "32px",
+      "h1_font_weight": "500",
+      "h1_letter_spacing": "normal",
+      "ref_fold_words": 52,
+      "target_word_budget": 140,
+      "ground_source": "dom_computed"
+    },
+    "stripe": {
+      "polarity": "light",
+      "ground_hex": "#ffffff",
+      "surface_hex": "#e5edf5",
+      "border_hex": "#e5edf5",
+      "ink_hex": "#000000",
+      "accent_hex": "#533afd",
+      "accent_mode": "chromatic",
+      "button_radius": "4px",
+      "font_voice": "sans",
+      "google_font_suggestion": "Inter",
+      "h1_font_size": "48px",
+      "h1_font_weight": "300",
+      "h1_letter_spacing": "-0.96px",
+      "ref_fold_words": 361,
+      "target_word_budget": 320,
+      "ground_source": "dom_computed"
+    }
+  },
+  "arm_summaries": {
+    "helium_craft_bon4": {
+      "count": 4,
+      "loupe_pass_rate": 0.5,
+      "mean_v_det": 0.7608,
+      "mean_n_findings": 3.5,
+      "mean_ui_slop_penalty": 1.0,
+      "mean_word_count": 395.8,
+      "mean_eyebrows": 2.25,
+      "mean_chips": 10.0,
+      "mean_raw_combined_cos": 0.6405,
+      "mean_palette_l1_to_ref": 0.1128,
+      "mean_ref_align_in_loop": 0.8308
+    },
+    "helium_planish_v4c": {
+      "count": 4,
+      "loupe_pass_rate": 0.75,
+      "mean_v_det": 0.914,
+      "mean_n_findings": 1.0,
+      "mean_ui_slop_penalty": 0.0,
+      "mean_word_count": 152.2,
+      "mean_eyebrows": 0.0,
+      "mean_chips": 0.0,
+      "mean_raw_combined_cos": 0.6592,
+      "mean_palette_l1_to_ref": 0.1188,
+      "mean_ref_align_in_loop": 0.8914
+    }
+  },
+  "per_site": {
+    "linear": {
+      "helium_craft_bon4": {
+        "selected_tag": "k2",
+        "rgb_std": 41.507,
+        "is_blank": false,
+        "v_det": 1.0,
+        "n_findings": 0,
+        "n_warnings": 0,
+        "hard_fail": false,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.9284,
+        "style_sim": 0.9995,
+        "palette_l1_to_ref": 0.0778,
+        "ref_align_score": 0.9323,
+        "raw_siglip_cos_to_ref": 0.7358,
+        "raw_dinov2_wire_cos_to_ref": 0.8931,
+        "raw_combined_cos_to_ref": 0.8145,
+        "ui_slop_penalty": 1.0,
+        "word_count": 369,
+        "eyebrow_count": 3,
+        "chip_count": 19,
+        "pulse_dot_count": 0,
+        "text_slop_score": 0.0,
+        "anti_slop_repairs": [
+          "Remove 3 decorative eyebrow/kicker label(s) above headings.",
+          "Remove 18 decorative pill/chip/badge element(s); use plain inline text.",
+          "Cut visible copy from 369 words down to <= 265 words."
+        ]
+      },
+      "helium_planish_v4c": {
+        "selected_tag": "r1_k0",
+        "rgb_std": 35.093,
+        "is_blank": false,
+        "v_det": 1.0,
+        "n_findings": 0,
+        "n_warnings": 0,
+        "hard_fail": false,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.9488,
+        "style_sim": 0.9997,
+        "palette_l1_to_ref": 0.0787,
+        "ref_align_score": 0.94,
+        "raw_siglip_cos_to_ref": 0.7635,
+        "raw_dinov2_wire_cos_to_ref": 0.9346,
+        "raw_combined_cos_to_ref": 0.849,
+        "ui_slop_penalty": 0.0,
+        "word_count": 206,
+        "eyebrow_count": 0,
+        "chip_count": 0,
+        "pulse_dot_count": 0,
+        "text_slop_score": 0.0,
+        "anti_slop_repairs": []
+      }
+    },
+    "teenage_engineering": {
+      "helium_craft_bon4": {
+        "selected_tag": "k1",
+        "rgb_std": 52.642,
+        "is_blank": false,
+        "v_det": 0.5169,
+        "n_findings": 8,
+        "n_warnings": 1,
+        "hard_fail": false,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 8
+        },
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.5976,
+        "style_sim": 0.8376,
+        "palette_l1_to_ref": 0.0883,
+        "ref_align_score": 0.7299,
+        "raw_siglip_cos_to_ref": 0.5123,
+        "raw_dinov2_wire_cos_to_ref": 0.5487,
+        "raw_combined_cos_to_ref": 0.5305,
+        "ui_slop_penalty": 1.0,
+        "word_count": 366,
+        "eyebrow_count": 2,
+        "chip_count": 8,
+        "pulse_dot_count": 0,
+        "text_slop_score": 0.24,
+        "anti_slop_repairs": [
+          "Remove 2 decorative eyebrow/kicker label(s) above headings.",
+          "Remove 7 decorative pill/chip/badge element(s); use plain inline text.",
+          "Cut visible copy from 366 words down to <= 140 words.",
+          "Reduce em-dash usage (4 found); split into clean sentences."
+        ]
+      },
+      "helium_planish_v4c": {
+        "selected_tag": "r1_k0",
+        "rgb_std": 37.487,
+        "is_blank": false,
+        "v_det": 1.0,
+        "n_findings": 0,
+        "n_warnings": 0,
+        "hard_fail": false,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.8643,
+        "style_sim": 0.9972,
+        "palette_l1_to_ref": 0.0878,
+        "ref_align_score": 0.9007,
+        "raw_siglip_cos_to_ref": 0.5314,
+        "raw_dinov2_wire_cos_to_ref": 0.5359,
+        "raw_combined_cos_to_ref": 0.5336,
+        "ui_slop_penalty": 0.0,
+        "word_count": 118,
+        "eyebrow_count": 0,
+        "chip_count": 0,
+        "pulse_dot_count": 0,
+        "text_slop_score": 0.0,
+        "anti_slop_repairs": []
+      }
+    },
+    "rauno": {
+      "helium_craft_bon4": {
+        "selected_tag": "k1",
+        "rgb_std": 18.63,
+        "is_blank": false,
+        "v_det": 0.8694,
+        "n_findings": 1,
+        "n_warnings": 9,
+        "hard_fail": false,
+        "passed_loupe": true,
+        "finding_counts": {
+          "cramped-spacing": 1
+        },
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.5956,
+        "style_sim": 0.9937,
+        "palette_l1_to_ref": 0.209,
+        "ref_align_score": 0.7312,
+        "raw_siglip_cos_to_ref": 0.396,
+        "raw_dinov2_wire_cos_to_ref": 0.6312,
+        "raw_combined_cos_to_ref": 0.5136,
+        "ui_slop_penalty": 1.0,
+        "word_count": 346,
+        "eyebrow_count": 0,
+        "chip_count": 6,
+        "pulse_dot_count": 1,
+        "text_slop_score": 0.36,
+        "anti_slop_repairs": [
+          "Remove 5 decorative pill/chip/badge element(s); use plain inline text.",
+          "Remove pulsing or blinking status dot animations.",
+          "Cut visible copy from 346 words down to <= 140 words.",
+          "Replace stacked box-shadows (10 found) with hairline borders or spacing.",
+          "Reduce em-dash usage (8 found); split into clean sentences."
+        ]
+      },
+      "helium_planish_v4c": {
+        "selected_tag": "r1_k3",
+        "rgb_std": 23.246,
+        "is_blank": false,
+        "v_det": 0.8694,
+        "n_findings": 1,
+        "n_warnings": 4,
+        "hard_fail": false,
+        "passed_loupe": true,
+        "finding_counts": {
+          "cramped-spacing": 1
+        },
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.7854,
+        "style_sim": 0.9963,
+        "palette_l1_to_ref": 0.2029,
+        "ref_align_score": 0.8112,
+        "raw_siglip_cos_to_ref": 0.5592,
+        "raw_dinov2_wire_cos_to_ref": 0.5996,
+        "raw_combined_cos_to_ref": 0.5794,
+        "ui_slop_penalty": 0.0,
+        "word_count": 83,
+        "eyebrow_count": 0,
+        "chip_count": 0,
+        "pulse_dot_count": 0,
+        "text_slop_score": 0.0,
+        "anti_slop_repairs": []
+      }
+    },
+    "stripe": {
+      "helium_craft_bon4": {
+        "selected_tag": "k1",
+        "rgb_std": 50.421,
+        "is_blank": false,
+        "v_det": 0.657,
+        "n_findings": 5,
+        "n_warnings": 1,
+        "hard_fail": false,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 5
+        },
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.9196,
+        "style_sim": 0.9998,
+        "palette_l1_to_ref": 0.0761,
+        "ref_align_score": 0.9297,
+        "raw_siglip_cos_to_ref": 0.6654,
+        "raw_dinov2_wire_cos_to_ref": 0.7419,
+        "raw_combined_cos_to_ref": 0.7036,
+        "ui_slop_penalty": 1.0,
+        "word_count": 502,
+        "eyebrow_count": 4,
+        "chip_count": 7,
+        "pulse_dot_count": 0,
+        "text_slop_score": 0.0,
+        "anti_slop_repairs": [
+          "Remove 4 decorative eyebrow/kicker label(s) above headings.",
+          "Remove 6 decorative pill/chip/badge element(s); use plain inline text.",
+          "Cut visible copy from 502 words down to <= 320 words.",
+          "Replace default Tailwind indigo/purple accent hexes with the domain palette.",
+          "Replace stacked box-shadows (16 found) with hairline borders or spacing."
+        ]
+      },
+      "helium_planish_v4c": {
+        "selected_tag": "r1_k3",
+        "rgb_std": 35.674,
+        "is_blank": false,
+        "v_det": 0.7866,
+        "n_findings": 3,
+        "n_warnings": 0,
+        "hard_fail": false,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 3
+        },
+        "human_taste_loaded": true,
+        "device": "cuda",
+        "taste_sim": 0.9172,
+        "style_sim": 0.9995,
+        "palette_l1_to_ref": 0.1058,
+        "ref_align_score": 0.9138,
+        "raw_siglip_cos_to_ref": 0.7007,
+        "raw_dinov2_wire_cos_to_ref": 0.6489,
+        "raw_combined_cos_to_ref": 0.6748,
+        "ui_slop_penalty": 0.0,
+        "word_count": 202,
+        "eyebrow_count": 0,
+        "chip_count": 0,
+        "pulse_dot_count": 0,
+        "text_slop_score": 0.0,
+        "anti_slop_repairs": []
+      }
+    }
+  },
+  "blind_ballot": {
+    "primary_relative_path": "data/phase4c_dom_rebuild/review.html",
+    "human_votes_status": "completed_primary",
+    "primary_human_result": {
+      "opponent": "helium_craft_bon4",
+      "voted_sites": 4,
+      "wins_helium_planish_v4c": 2,
+      "wins_helium_craft_bon4": 2,
+      "ties": 0,
+      "decisive_win_rate_planish": 0.5,
+      "two_sided_binomial_p": 1.0,
+      "position_bias_note": "Rater chose Left on 4/4 in 4B and 4/4 in 4C (8/8 Left, binomial p=0.0078), indicating both gemini-4-helium arms are visually close enough that left-side viewing order dominates quick judgements.",
+      "details": [
+        {
+          "site_id": "linear",
+          "vote": "left",
+          "winner": "helium_craft_bon4",
+          "note_tag": "objective_raw_avg_higher_for_v4c"
+        },
+        {
+          "site_id": "teenage_engineering",
+          "vote": "left",
+          "winner": "helium_planish_v4c",
+          "note_tag": "zero_findings_zero_slop_win"
+        },
+        {
+          "site_id": "rauno",
+          "vote": "left",
+          "winner": "helium_craft_bon4",
+          "note_tag": "objective_raw_avg_higher_for_v4c"
+        },
+        {
+          "site_id": "stripe",
+          "vote": "left",
+          "winner": "helium_planish_v4c",
+          "note_tag": "flipped_from_4b_loss_with_real_dom_accent"
+        }
+      ]
+    }
+  }
+}

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from planish.anti_slop import audit_ui_slop
 from planish.scoring import monotonic_lexicographic_score
 from planish.ui_features import compute_loupe_vdet, extract_html_structural_stats, fuse_dual_density
 
@@ -510,6 +511,13 @@ class TasteStore:
         ]
         if anti_slop_eta >= 0.7:
             anti_slop_rules.append("Prefer hairline tonal shifts and spacing rhythm over drop shadows and glassmorphism.")
+        if anti_slop_eta >= 0.5:
+            anti_slop_rules.append(
+                "Avoid decorative eyebrow/kicker labels above headlines, floating status chips/pills, and pulsing dots."
+            )
+            anti_slop_rules.append(
+                "Keep UI copy concise and direct; avoid AI buzzwords (seamless, elevate, supercharge, unleash, delve) and formulaic 'not just X, it's Y' phrases."
+            )
 
         profile_dict = {axis: round(float(target[i]), 4) for i, axis in enumerate(AXES)}
         canon_references: list[dict[str, object]] = []
@@ -701,6 +709,11 @@ class TasteStore:
                         "device": str(neural_result["device"]),
                     }
 
+            anti_slop_audit: dict[str, object] | None = None
+            if html_path is not None and html_path.is_file():
+                html_raw = html_path.read_text(encoding="utf-8", errors="replace")
+                anti_slop_audit = audit_ui_slop(html_raw)
+
             if scoring_mode != "neural_ensemble" and html_path is not None:
                 stats = extract_html_structural_stats(html_path)
                 # stats: [cards, badges, gradient, col_3_grid, centered_hero, ...]
@@ -724,6 +737,18 @@ class TasteStore:
             if slop_score >= 0.55
             else []
         )
+        if anti_slop_audit is not None:
+            slop_repulsions.extend(list(anti_slop_audit["repairs"]))
+
+        scores_payload: dict[str, object] = {
+            "total_monotonic": round(total_score, 4),
+            "v_det_craft": round(v_det, 4),
+            "u_taste_proxy": round(u_taste, 4),
+            "u_maya_anti_slop": round(u_maya, 4),
+            "slop_density_prior": round(slop_score, 4),
+        }
+        if anti_slop_audit is not None:
+            scores_payload["anti_slop_det_penalty"] = anti_slop_audit["ui_slop_penalty"]
 
         result: dict[str, object] = {
             "workspace_id": workspace_id,
@@ -731,13 +756,7 @@ class TasteStore:
             "target": target,
             "loupe_available": True,
             "scoring_mode": scoring_mode,
-            "scores": {
-                "total_monotonic": round(total_score, 4),
-                "v_det_craft": round(v_det, 4),
-                "u_taste_proxy": round(u_taste, 4),
-                "u_maya_anti_slop": round(u_maya, 4),
-                "slop_density_prior": round(slop_score, 4),
-            },
+            "scores": scores_payload,
             "craft": craft,
             "critique": {
                 "craft_repairs": craft_repairs,
@@ -745,6 +764,8 @@ class TasteStore:
                 "slop_repulsions": slop_repulsions,
             },
         }
+        if anti_slop_audit is not None:
+            result["anti_slop"] = anti_slop_audit
         if neural_payload is not None:
             result["neural"] = neural_payload
         return result
