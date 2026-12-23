@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_HF_REPO = "codepawl/planish"
+DEFAULT_CHECKPOINT_NAME = "planish_ui_permissive.safetensors"
+HUMAN_TASTE_CHECKPOINT_NAME = "planish_ui_human_taste.safetensors"
 OPEN_BACKBONES = {
     "struct": "facebook/dinov2-small",
     "surf": "google/siglip-base-patch16-224",
@@ -34,7 +36,10 @@ def get_hf_repo_id() -> str:
 
 
 def _find_local_checkpoint(filename: str) -> Path | None:
-    env_override = os.environ.get("PLANISH_CHECKPOINT", "").strip()
+    if filename == HUMAN_TASTE_CHECKPOINT_NAME:
+        env_override = os.environ.get("PLANISH_HUMAN_TASTE_CHECKPOINT", "").strip()
+    else:
+        env_override = os.environ.get("PLANISH_CHECKPOINT", "").strip()
     candidates: list[Path] = []
     if env_override:
         candidates.append(Path(env_override).expanduser())
@@ -48,7 +53,7 @@ def _find_local_checkpoint(filename: str) -> Path | None:
 
 
 def resolve_checkpoint(
-    filename: str = "planish_ui_permissive.safetensors",
+    filename: str = DEFAULT_CHECKPOINT_NAME,
     *,
     allow_download: bool = False,
 ) -> HubStatus:

@@ -74,3 +74,24 @@ def test_neural_scorer_smoke_on_real_checkpoint() -> None:
         assert 0.0 <= float(payload["slop_prob"]) <= 1.0
         assert float(payload["craft_uncertainty"]) >= 0.0
     assert float(slop_score["slop_prob"]) > float(clean_score["slop_prob"])
+
+
+def test_dual_checkpoint_human_taste_smoke() -> None:
+    primary_ckpt = REPO_ROOT / "data" / "artifacts" / "planish_ui_permissive.safetensors"
+    human_ckpt = REPO_ROOT / "data" / "artifacts" / "planish_ui_human_taste.safetensors"
+    cal_proofs = sorted((REPO_ROOT / "data" / "aescode_slice" / "proofs").glob("cal_*/desktop-light.png"))
+    if not primary_ckpt.is_file() or not human_ckpt.is_file() or not cal_proofs:
+        pytest.skip("Local dual checkpoints or rendered proof cache not present.")
+    pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    pytest.importorskip("safetensors")
+
+    scorer = PlanishUIScorer()
+    assert scorer.load() is True
+    cal_name = cal_proofs[0].parent.name[4:]
+    cal_html = REPO_ROOT / "fixtures" / "calibration" / f"{cal_name}.html"
+    result = scorer.score_image(cal_proofs[0], html_path=cal_html)
+    assert result["human_taste_loaded"] is True
+    assert len(result["taste_embedding"]) == 32
+    assert len(result["style_embedding"]) == 32
+    assert result["taste_embedding"] != result["style_embedding"]

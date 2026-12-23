@@ -11,7 +11,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from planish.hub import resolve_checkpoint
+from planish.hub import (
+    DEFAULT_CHECKPOINT_NAME,
+    HUMAN_TASTE_CHECKPOINT_NAME,
+    resolve_checkpoint,
+)
 from planish.ui_features import (
     extract_html_structural_stats,
     extract_palette_moments,
@@ -20,7 +24,6 @@ from planish.ui_features import (
 
 DINO_MODEL = "facebook/dinov2-small"
 SIGLIP_MODEL = "google/siglip-base-patch16-224"
-DEFAULT_CHECKPOINT_NAME = "planish_ui_permissive.safetensors"
 
 
 def _unit_concat(primary: np.ndarray, secondary: np.ndarray, weight: float) -> np.ndarray:
@@ -37,7 +40,9 @@ class PlanishUIScorer:
         self._device: object | None = None
         self._device_name = "cpu"
         self._checkpoint_path: str | None = None
+        self._human_taste_checkpoint_path: str | None = None
         self._ensemble: object | None = None
+        self._human_taste_ensemble: object | None = None
         self._dino_processor: object | None = None
         self._dino_model: object | None = None
         self._siglip_processor: object | None = None
@@ -49,8 +54,12 @@ class PlanishUIScorer:
     def is_loaded(self) -> bool:
         return self._loaded
 
-    def load(self, checkpoint_path: Path | None = None) -> bool:
-        """Lazily load ensemble weights and open vision backbones."""
+    def load(
+        self,
+        checkpoint_path: Path | None = None,
+        human_taste_checkpoint_path: Path | None = None,
+    ) -> bool:
+        """Lazily load primary and optional human-taste ensembles plus vision backbones."""
         target_path: Path | None = checkpoint_path
         if target_path is None:
             status = resolve_checkpoint(DEFAULT_CHECKPOINT_NAME, allow_download=False)
@@ -63,8 +72,24 @@ class PlanishUIScorer:
             self.unavailable_reason = f"Checkpoint file not found: {target_path}"
             return False
 
+        human_target: Path | None = None
+        if human_taste_checkpoint_path is not None:
+            if human_taste_checkpoint_path.is_file():
+                human_target = human_taste_checkpoint_path
+        elif checkpoint_path is None:
+            human_status = resolve_checkpoint(HUMAN_TASTE_CHECKPOINT_NAME, allow_download=False)
+            if human_status.checkpoint_available and human_status.checkpoint_path:
+                candidate = Path(human_status.checkpoint_path)
+                if candidate.is_file():
+                    human_target = candidate
+
         resolved_str = str(target_path.resolve())
-        if self._loaded and self._checkpoint_path == resolved_str:
+        resolved_human_str = str(human_target.resolve()) if human_target is not None else None
+        if (
+            self._loaded
+            and self._checkpoint_path == resolved_str
+            and self._human_taste_checkpoint_path == resolved_human_str
+        ):
             return True
 
         try:
@@ -80,6 +105,10 @@ class PlanishUIScorer:
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
             ensemble, _ = load_ensemble_safetensors(target_path, device=str(device))
             ensemble.eval()
+            human_ensemble: object | None = None
+            if human_target is not None:
+                human_ensemble, _ = load_ensemble_safetensors(human_target, device=str(device))
+                human_ensemble.eval()
             if self._dino_model is None:
                 self._dino_processor = AutoImageProcessor.from_pretrained(DINO_MODEL)
                 self._dino_model = AutoModel.from_pretrained(DINO_MODEL).to(device)
@@ -93,9 +122,11 @@ class PlanishUIScorer:
             return False
 
         self._ensemble = ensemble
+        self._human_taste_ensemble = human_ensemble
         self._device = device
         self._device_name = str(device)
         self._checkpoint_path = resolved_str
+        self._human_taste_checkpoint_path = resolved_human_str
         self._loaded = True
         self.unavailable_reason = None
         return True
@@ -140,14 +171,26 @@ class PlanishUIScorer:
             phi_surf = _unit_concat(siglip_rgb, palette, weight=0.35)
             struct_tensor = torch.tensor(phi_struct, dtype=torch.float32, device=self._device)
             surf_tensor = torch.tensor(phi_surf, dtype=torch.float32, device=self._device)
-            craft_mean, craft_std, taste_mean, slop_mean = self._ensemble.predict(struct_tensor, surf_tensor)
+            craft_mean, craft_std, style_taste_mean, slop_mean = self._ensemble.predict(struct_tensor, surf_tensor)
+            human_taste_mean = (
+                self._human_taste_ensemble.predict(struct_tensor, surf_tensor)[2]
+                if self._human_taste_ensemble is not None
+                else None
+            )
 
-        embedding = [float(component) for component in taste_mean[0].cpu().numpy().tolist()]
+        style_embedding = [float(component) for component in style_taste_mean[0].cpu().numpy().tolist()]
+        if human_taste_mean is not None:
+            embedding = [float(component) for component in human_taste_mean[0].cpu().numpy().tolist()]
+        else:
+            embedding = style_embedding
         return {
             "craft_pred": float(craft_mean[0].item()),
             "craft_uncertainty": float(craft_std[0].item()),
             "slop_prob": float(slop_mean[0].item()),
             "taste_embedding": embedding,
+            "style_embedding": style_embedding,
+            "human_taste_loaded": self._human_taste_ensemble is not None,
+            "human_taste_checkpoint_path": self._human_taste_checkpoint_path,
             "device": self._device_name,
             "checkpoint_path": self._checkpoint_path,
         }

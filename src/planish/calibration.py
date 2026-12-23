@@ -515,6 +515,7 @@ class TasteStore:
                         "craft_pred": round(craft_pred, 4),
                         "craft_uncertainty": round(craft_uncertainty, 4),
                         "slop_prob": round(slop_score, 4),
+                        "human_taste_loaded": bool(neural_result.get("human_taste_loaded", False)),
                         "device": str(neural_result["device"]),
                     }
 
