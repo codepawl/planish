@@ -25,6 +25,29 @@ Both checkpoints use the identical `PlanishUIEnsemble` architecture and `safeten
 `PlanishUIScorer` loads `planish_ui_permissive.safetensors` by default and loads `planish_ui_human_taste.safetensors` when present.
 In environments without PyTorch, `taste_score_render` falls back to `loupe` deterministic craft scoring.
 
+## Quick Usage
+
+Source code and MCP server: [github.com/codepawl/planish](https://github.com/codepawl/planish).
+
+```python
+from pathlib import Path
+
+from planish.hub import (
+    DEFAULT_CHECKPOINT_NAME,
+    HUMAN_TASTE_CHECKPOINT_NAME,
+    resolve_checkpoint,
+)
+from planish.inference import PlanishUIScorer
+
+resolve_checkpoint(DEFAULT_CHECKPOINT_NAME, allow_download=True)
+resolve_checkpoint(HUMAN_TASTE_CHECKPOINT_NAME, allow_download=True)
+
+scorer = PlanishUIScorer()
+if scorer.load():
+    result = scorer.score_image(Path("desktop-light.png"), html_path=Path("index.html"))
+    print(result["craft_pred"], result["slop_prob"], result["human_taste_loaded"])
+```
+
 ## Measured Results (RTX 3060)
 
 ### 1. `planish_ui_permissive.safetensors` (Phase 2A v2)

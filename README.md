@@ -8,9 +8,9 @@ Factorized **Shared Craft**, **Steerable Taste**, and **Temporal MAYA** valuatio
 
 Standard aesthetic reward models collapse human preference into a single global scalar score. Empirical aesthetics and our own Pilot 0/0.5 experiments show why that creates generic "AI slop":
 
-1. **Human taste is mostly private, not consensus.** On real professional graphic design rankings (`purvanshi/TASTE`, 10 designers), leave-one-rater-out shared variance `R^2_shared` sits at only **`0.247` to `0.350`**. Roughly 65-75% of rating variance is individual taste plus rater noise.
-2. **Current LLM UI generators homogenize heavily and leak craft defects.** Across 40 sequential real HTML pages from `SamuelBang/AesCode-358K`, **`100%`** used Tailwind, **`95%`** used gradients and rounded cards/pills, **`90%`** used 3-column grids, **`87.5%`** used indigo/purple/violet hues, and **`42.5%`** failed deterministic `loupe` craft checks (contrast, tiny targets, unlabeled inputs).
-3. **Raw preference benchmarks hide style shortcuts.** Across all 3 splits of `Personalized-RewardBench` (2,830 pairs), a **profile-blind** linear classifier scores **`85.18%`** from lexical cues alone (`"your interest"` ~3.2x in rejected, `"however"` ~2.2x in chosen). Projecting out the consensus direction exposes genuine personal signal underneath (**`73.18%`**, `p = 3.38e-22`).
+1. **Human taste is mostly private, not consensus.** On `purvanshi/TASTE` (`10` designers), `R^2_shared` sits at `0.247` to `0.350`. About `65` to `75%` of variance is personal taste plus noise.
+2. **LLM UI generators homogenize and leak craft defects.** Across `40` `AesCode-358K` pages, `100%` used Tailwind and `95%` used gradients. Also `95%` used rounded cards, `90%` used 3-column grids, `87.5%` used indigo or purple, and `42.5%` failed `loupe`.
+3. **Raw preference benchmarks hide style shortcuts.** On `Personalized-RewardBench` (`2,830` pairs), a profile-blind linear classifier scores **`85.18%`** from lexical cues alone. Projecting out consensus exposes **`73.18%`** personal signal (`p = 3.38e-22`).
 
 ## Architecture
 
@@ -25,12 +25,12 @@ User / Agent Harness (e.g. batten, MCP client)
 
 Every scoring component in `research/ROADMAP.md` is explicitly tagged as `[Inherited]` (established literature) or `[Novel Hypothesis]` (ablation-required):
 
-- **Layer 1: Shared Craft (`f_craft`)** `[Inherited Tooling]`: deterministic Chromium detectors from [`loupe`](https://github.com/codepawl/loupe) (WCAG contrast, overlap, overflow, sibling alignment) separating hard `findings` from capped advisory `warnings`.
-- **Layer 2: Steerable Taste (`z_{u,c}`)** `[Inherited + Novel Adaptation]`: context + cohort + user preference vector (`PAL`/`PALATE`/`SPL`), regularized on the unit sphere to avoid Euclidean amplitude collapse.
-- **Layer 3: Temporal MAYA & Satiation (`U_MAYA`)** `[Novel Hypothesis]`: bounded `[0, 1]` peak around user novelty target `kappa_u`, penalized by weighted dual-view density (`phi_struct`: wireframe DINOv2 + DOM stats, `phi_surf`: SigLIP + palette moments) and user session satiation.
-- **Monotonic Lexicographic Aggregator** `[Verified Analytically]`: keeps baseline craft outside the multiplicative gate and clips secondary utilities into `[0, 1]`, guaranteeing `dS / df_craft >= lam0 > 0` everywhere (eliminating sign-inversion bugs).
+- **Layer 1: Shared Craft (`f_craft`)** `[Inherited Tooling]`: deterministic [`loupe`](https://github.com/codepawl/loupe) checks (contrast, overlap, overflow, alignment) separating hard findings from warnings.
+- **Layer 2: Steerable Taste (`z_{u,c}`)** `[Inherited + Novel Adaptation]`: unit-sphere user preference vector (`PAL`/`PALATE`/`SPL`). Unit normalization prevents amplitude collapse.
+- **Layer 3: Temporal MAYA & Satiation (`U_MAYA`)** `[Novel Hypothesis]`: bounded `[0, 1]` peak around novelty target `kappa_u`. Weighted dual-view density (`phi_struct`, `phi_surf`) and satiation penalize clichés.
+- **Monotonic Lexicographic Aggregator** `[Verified Analytically]`: keeps baseline craft outside the multiplicative gate. Secondary utilities clip to `[0, 1]`, guaranteeing `dS / df_craft >= lam0 > 0`.
 
-## Pilot 0 & Pilot 0.5 Results (Positive and Negative)
+## Research Results (Pilot 0 through Phase 2E)
 
 Full JSON outputs live in [`research/results/`](./research/results) and the append-only decision trail lives in [`research/decisions.tsv`](./research/decisions.tsv).
 
@@ -44,7 +44,10 @@ Full JSON outputs live in [`research/results/`](./research/results) and the appe
 | Phase 1A (Text Upgrade) | `Qwen/Qwen3-Embedding-0.6B` (left-pad last-token) on `PRB` (`2,830`) + `PRISM` (`16,434`) | `PRB` profile-blind shortcut rose to **`87.5%`** pooled (`Art` `89.7%`, `Life` `88.6%`, `Soc` `88.3%`); `orth_probe` held **`69.6%`** (`p=3.38e-16`), `oracle` **`94.1%`**. On `PRISM`, **`residual_spl_craft_matched`** beat `consensus_plus_prototype` and `bge-small` (**`61.53%`** overall, **`54.56%`** contested, `offdiag_cos=0.021`, `flip=1.000`; `p=0.92` vs blend -> frozen embeddings approaching ceiling). |
 | Phase 1B (UI Head K=5) | `AesCode-358K` (`120` real pages) + `12` clean + `36` CF DOM clones (`165/168` rendered) | `AesCode` pass rate **`52.5%`**, cliché **`108/120` (`90.0%`)**. Dual-view `weighted_0.80` **`0.988`** (`within_aes` **`0.557`** vs `max()` `0.287`). `full_orth_cf` improved Craft MAE (`0.1357`), AUROC (`0.7637`), style-shift Craft diff (`0.0054`), OOD unc (`0.0107` vs `0.0038`), **but** over-regularized Taste dist (`0.310`). |
 | Phase 2A v2 (Fixed CSS CF) | `75` clean parents, `429/432` rendered (`145` valid CB, **`150/150`** valid SS), `60/20/20` split (`CB_test=33`, `SS_test=34`), `K=5` `PlanishUIEnsemble` | **Fixed Tailwind card/button specificity + icon font rules (`+contrast-check=0`, `+cramped-spacing=0`).** Val sweep picked direct CF (`orth=0, hsic=0, cb_inv=1.0, ss_craft=2.0`) over weight-orth/HSIC. Held-out test: **Craft AUROC `0.982`** (MAE `0.081`), **CB Taste drift `0.045` vs `0.336` ablation (`7.4x` lower, Wilcoxon `p=8.64e-8`)**, **SS Craft diff `0.041` vs `0.049` (`p=0.009`)**, SS Taste dist **`1.217`** vs `1.371` (`p=0.532`, n.s.), **Disentanglement Ratio `12.74` vs `3.55`**. Supervised Dual-View Slop **`0.964`** `within_aes` (vs RGB-only `0.905`). Unc `aes 0.0093` vs `cal 0.0032` (`2.96x`). Latency **`0.022 ms/page`** (`3.80 MB` `.safetensors`, active local checkpoint). |
-| Phase 2B (Human Taste Eval) | `arena-webdev-preferences` (`CC-BY-4.0`, `70/71` Vite build **`98.6%`**, `69` rendered, `test=21`, `cm=5`) + `purvanshi/TASTE` (`MIT`, `644/644` imgs, **`21,810`** pairs, **`6,600`** unseen test, **`5,450`** contested) | **Honest gate kept Phase 2A v2 active (`promoted=False`).** On `TASTE`, **`raw_siglip` per-designer `z_u` hit `64.36%` vs `62.41%` consensus (`p=0.00067`), contested `61.49%` vs `58.61%` (`p=8.95e-6`).** `planish_v02_joint` lifted `TASTE` consensus from `52.11%` (Phase 2A v2 frozen) to **`62.53%`** in just 32 dims while preserving Craft (`0.981`) and Slop (`0.964`), **but** a single global `taste_pref_vec` collapsed private per-designer spread (`62.45%`, `p=0.795`). On `webdev` (`test=21`, underpowered): `phase2a_v2_frozen_bt` `57.14%` (`cm 60%`), `joint` `47.62%` (`cm 60%`), `craft_only` `40.48%`, `raw_siglip` `38.10%` (`p>=0.125`). Runtime `PlanishUIScorer` is wired into `taste_score_render` with graceful zero-PyTorch fallback (`17/17` tests pass). |
+| Phase 2B (Human Taste Eval) | `arena-webdev-preferences` (`CC-BY-4.0`, `70/71` Vite build **`98.6%`**, `69` rendered, `test=21`, `cm=5`) + `purvanshi/TASTE` (`MIT`, `644/644` imgs, **`21,810`** pairs, legacy `prompt_id` split) | **Honest gate kept Phase 2A v2 active (`promoted=False`).** `planish_v02_joint` lifted `TASTE` consensus from `52.11%` to `62.53%` in 32 dims while keeping Craft (`0.981`) and Slop (`0.964`), **but** one global vector suppressed per-designer spread (`62.45%`, `p=0.795`). Phase 2C audited and replaced the legacy `prompt_id` split after finding `98.39%` image leakage across dimensions. |
+| Phase 2C (Scale + Leakage Audit) | `arena-webdev-preferences` (`480` rows, `296/297` Vite build **`99.7%`**, **`293` usable**, **`112` craft-matched**, `test=89`, `cm=34`) + `purvanshi/TASTE` (`160` image components, strict image-disjoint `test=6,570`, `5,400` contested) | Legacy `prompt_id` split leaked **`488/496` test images (`98.39%`)** and **`6,360/6,600` test pairs**. On strict image-disjoint `TASTE` (`0%` overlap), `raw_siglip` dropped from `64.36%` to **`57.40%` `proto` (`56.35%` cont)** and **`57.43%` `bt_probe` (`55.96%` cont)**. On scaled WebDev Arena, `phase2a_v2_frozen_bt` reached **`58.43%`** vs `44.94%` `craft_only` (**`p=0.0054`**). Joint SGD Phase 2C.2 reached `56.13%` `bt_probe` (`6.66` disentanglement). |
+| Phase 2D (Frozen Hybrid Basis) | Same strict image-disjoint `TASTE` (`test=6,570`, `5,400` contested) + scaled WebDev (`test=89`) | Frozen train-only CB-whitened pluralistic basis (`20` dims) plus generalized Fisher `SS/CB` vectors (`12` dims) plus `taste_refine` residual (`2,176` params/member). **Beat 768-d `raw_siglip` on 32 dims:** **`59.13%` `proto`** (`56.81%` cont, **`p=0.0018`**) and **`58.46%` `bt_probe`** (`56.06%` cont, `p=0.0527`), beating single-vector ablation (`55.80%`, **`p=7.97e-13`**). Scaled WebDev **`57.30%`** vs `44.94%` `craft_only` (`p=0.0096`). Published as `planish_ui_human_taste.safetensors` (`dis=3.71` alone). |
+| Phase 2E (Block-Split Ablation) | Frozen `[:20]` pluralistic + trainable `[20:32]` `CB/SS` in one shared 32-d `L2` sphere | Isolated `[:20]` slice kept **`58.26%` `proto` / `57.66%` `bt_probe`**, while full `[:32]` dropped to `56.56%` / `56.26%` and `dis=5.02` (`cb=0.127`). Confirmed the Pareto floor of one shared 32-d `L2` sphere and motivated shipping two dedicated checkpoints. |
 
 ## Quickstart
 
@@ -80,8 +83,12 @@ pip install -e ".[ml,dev]"
 
 ## Hugging Face Models
 
-- Target model repo: [`codepawl/planish`](https://huggingface.co/codepawl/planish) (configured via `PLANISH_HF_REPO`).
-- **Current status (`v0.1.0`)**: Phase 2A v2 produced a clean permissive `K=5` UI checkpoint (`data/artifacts/planish_ui_permissive.safetensors`, `3.80 MB`, `145/150` CB and `150/150` SS valid counterfactuals, Craft AUROC `0.982`, Disentanglement Ratio `12.74`), staged locally and dry-run verified while awaiting owner sign-off before uploading to HF Hub. `planish.hub.resolve_checkpoint()` checks local cache / HF Hub cleanly and falls back to the 12-template craft-verified calibration catalog + open HF backbones (`facebook/dinov2-small`, `google/siglip-base-patch16-224`, `Qwen/Qwen3-Embedding-0.6B`).
+- Model repo: [`codepawl/planish`](https://huggingface.co/codepawl/planish) (override via `PLANISH_HF_REPO`).
+- **Published checkpoints (`v0.2.0`, Apache-2.0 / MIT / CC-BY-4.0 compatible):**
+  - `planish_ui_permissive.safetensors` (`3.80 MB`, Phase 2A v2): Shared Craft (`0.982` AUROC), Slop (`0.964` `within_aes`), Disentanglement (`12.74`), scaled WebDev (`58.43%`, `p=0.0054` vs `craft_only`), `0.022 ms/page` on RTX 3060.
+  - `planish_ui_human_taste.safetensors` (`3.80 MB`, Phase 2D): Pluralistic 10-designer taste (`59.13%` `proto` / `58.46%` `bt_probe` on strict image-disjoint `TASTE`, beating 768-d `raw_siglip` `57.40%` at `p=0.0018`), scaled WebDev (`57.30%`, `p=0.0096` vs `craft_only`).
+- `PlanishUIScorer` loads both checkpoints automatically when present (`18/18` CUDA tests pass). Without PyTorch, it falls back to `loupe` craft scoring (`PLANISH_DISABLE_NEURAL=1`).
+- Use `PLANISH_CHECKPOINT` and `PLANISH_HUMAN_TASTE_CHECKPOINT` to override local paths.
 - Model card and licensing separation: [`docs/model-card.md`](./docs/model-card.md) and [`scripts/publish_hf.py`](./scripts/publish_hf.py).
 
 ## Integrations & Docs
@@ -107,4 +114,4 @@ planish/
 
 ## License
 
-Code, calibration templates, and permissive documentation are MIT licensed ([`LICENSE`](./LICENSE)). Upstream research datasets keep their own licenses; see [`docs/model-card.md`](./docs/model-card.md) for commercial vs research-only boundaries.
+Code, calibration templates, and permissive documentation are MIT licensed ([`LICENSE`](./LICENSE)). Upstream research datasets keep their own licenses. See [`docs/model-card.md`](./docs/model-card.md) for commercial vs research-only boundaries.
