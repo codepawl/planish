@@ -1,0 +1,378 @@
+{
+  "benchmark": "phase5a_vlm_visual_critique",
+  "generator_model": "gemini-4-helium",
+  "thinking_level": "medium",
+  "blank_renders": 0,
+  "improved_over_v4c": {
+    "text_only_phase4c_baseline": "0/4",
+    "vlm_self_visual": "1/4",
+    "vlm_ref_visual": "3/4"
+  },
+  "usage": {
+    "total_calls": 8,
+    "prompt_tokens": 109074,
+    "completion_tokens": 90983,
+    "thoughts_tokens": 14294,
+    "total_tokens": 214351
+  },
+  "arm_summaries": {
+    "helium_craft_bon4": {
+      "count": 4,
+      "loupe_pass_rate": 0.5,
+      "mean_v_det": 0.7608,
+      "mean_n_findings": 3.5,
+      "mean_ui_slop_penalty": 1.0,
+      "mean_word_count": 395.8,
+      "mean_eyebrows": 2.25,
+      "mean_chips": 10.0,
+      "mean_raw_combined_cos": 0.6405,
+      "mean_palette_l1_to_ref": 0.1128,
+      "mean_ref_align_in_loop": 0.8308
+    },
+    "helium_planish_v4c": {
+      "count": 4,
+      "loupe_pass_rate": 0.75,
+      "mean_v_det": 0.914,
+      "mean_n_findings": 1.0,
+      "mean_ui_slop_penalty": 0.0,
+      "mean_word_count": 152.2,
+      "mean_eyebrows": 0.0,
+      "mean_chips": 0.0,
+      "mean_raw_combined_cos": 0.6592,
+      "mean_palette_l1_to_ref": 0.1188,
+      "mean_ref_align_in_loop": 0.8914
+    },
+    "vlm_self_visual": {
+      "count": 4,
+      "loupe_pass_rate": 0.75,
+      "mean_v_det": 0.914,
+      "mean_n_findings": 1.0,
+      "mean_ui_slop_penalty": 0.025,
+      "mean_word_count": 152.2,
+      "mean_eyebrows": 0.0,
+      "mean_chips": 0.0,
+      "mean_raw_combined_cos": 0.645,
+      "mean_palette_l1_to_ref": 0.1176,
+      "mean_ref_align_in_loop": 0.8852
+    },
+    "vlm_ref_visual": {
+      "count": 4,
+      "loupe_pass_rate": 0.5,
+      "mean_v_det": 0.8366,
+      "mean_n_findings": 2.25,
+      "mean_ui_slop_penalty": 0.025,
+      "mean_word_count": 138.8,
+      "mean_eyebrows": 0.0,
+      "mean_chips": 0.0,
+      "mean_raw_combined_cos": 0.8191,
+      "mean_palette_l1_to_ref": 0.0866,
+      "mean_ref_align_in_loop": 0.923
+    }
+  },
+  "per_site": {
+    "linear": {
+      "helium_craft_bon4": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "taste_sim": 0.9284,
+        "style_sim": 0.9995,
+        "palette_l1_to_ref": 0.0778,
+        "ref_align_score": 0.9323,
+        "raw_siglip_cos_to_ref": 0.7358,
+        "raw_dinov2_wire_cos_to_ref": 0.8931,
+        "raw_combined_cos_to_ref": 0.8145,
+        "ui_slop_penalty": 1.0,
+        "word_count": 369,
+        "eyebrow_count": 3,
+        "chip_count": 19
+      },
+      "helium_planish_v4c": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "taste_sim": 0.9488,
+        "style_sim": 0.9997,
+        "palette_l1_to_ref": 0.0787,
+        "ref_align_score": 0.94,
+        "raw_siglip_cos_to_ref": 0.7635,
+        "raw_dinov2_wire_cos_to_ref": 0.9346,
+        "raw_combined_cos_to_ref": 0.849,
+        "ui_slop_penalty": 0.0,
+        "word_count": 206,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_self_visual": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "taste_sim": 0.9539,
+        "style_sim": 0.9997,
+        "palette_l1_to_ref": 0.0775,
+        "ref_align_score": 0.9427,
+        "raw_siglip_cos_to_ref": 0.7444,
+        "raw_dinov2_wire_cos_to_ref": 0.9324,
+        "raw_combined_cos_to_ref": 0.8384,
+        "ui_slop_penalty": 0.0,
+        "word_count": 206,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_ref_visual": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "taste_sim": 0.9451,
+        "style_sim": 0.9995,
+        "palette_l1_to_ref": 0.0771,
+        "ref_align_score": 0.9393,
+        "raw_siglip_cos_to_ref": 0.7967,
+        "raw_dinov2_wire_cos_to_ref": 0.9444,
+        "raw_combined_cos_to_ref": 0.8705,
+        "ui_slop_penalty": 0.0,
+        "word_count": 208,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      }
+    },
+    "teenage_engineering": {
+      "helium_craft_bon4": {
+        "v_det": 0.5169,
+        "n_findings": 8,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 8
+        },
+        "taste_sim": 0.5976,
+        "style_sim": 0.8376,
+        "palette_l1_to_ref": 0.0883,
+        "ref_align_score": 0.7299,
+        "raw_siglip_cos_to_ref": 0.5123,
+        "raw_dinov2_wire_cos_to_ref": 0.5487,
+        "raw_combined_cos_to_ref": 0.5305,
+        "ui_slop_penalty": 1.0,
+        "word_count": 366,
+        "eyebrow_count": 2,
+        "chip_count": 8
+      },
+      "helium_planish_v4c": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "taste_sim": 0.8643,
+        "style_sim": 0.9972,
+        "palette_l1_to_ref": 0.0878,
+        "ref_align_score": 0.9007,
+        "raw_siglip_cos_to_ref": 0.5314,
+        "raw_dinov2_wire_cos_to_ref": 0.5359,
+        "raw_combined_cos_to_ref": 0.5336,
+        "ui_slop_penalty": 0.0,
+        "word_count": 118,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_self_visual": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "taste_sim": 0.8094,
+        "style_sim": 0.9979,
+        "palette_l1_to_ref": 0.0869,
+        "ref_align_score": 0.8795,
+        "raw_siglip_cos_to_ref": 0.5479,
+        "raw_dinov2_wire_cos_to_ref": 0.5436,
+        "raw_combined_cos_to_ref": 0.5457,
+        "ui_slop_penalty": 0.0,
+        "word_count": 118,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_ref_visual": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_counts": {},
+        "taste_sim": 0.9382,
+        "style_sim": 0.9994,
+        "palette_l1_to_ref": 0.0281,
+        "ref_align_score": 0.961,
+        "raw_siglip_cos_to_ref": 0.8033,
+        "raw_dinov2_wire_cos_to_ref": 0.8919,
+        "raw_combined_cos_to_ref": 0.8476,
+        "ui_slop_penalty": 0.1,
+        "word_count": 105,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      }
+    },
+    "rauno": {
+      "helium_craft_bon4": {
+        "v_det": 0.8694,
+        "n_findings": 1,
+        "passed_loupe": true,
+        "finding_counts": {
+          "cramped-spacing": 1
+        },
+        "taste_sim": 0.5956,
+        "style_sim": 0.9937,
+        "palette_l1_to_ref": 0.209,
+        "ref_align_score": 0.7312,
+        "raw_siglip_cos_to_ref": 0.396,
+        "raw_dinov2_wire_cos_to_ref": 0.6312,
+        "raw_combined_cos_to_ref": 0.5136,
+        "ui_slop_penalty": 1.0,
+        "word_count": 346,
+        "eyebrow_count": 0,
+        "chip_count": 6
+      },
+      "helium_planish_v4c": {
+        "v_det": 0.8694,
+        "n_findings": 1,
+        "passed_loupe": true,
+        "finding_counts": {
+          "cramped-spacing": 1
+        },
+        "taste_sim": 0.7854,
+        "style_sim": 0.9963,
+        "palette_l1_to_ref": 0.2029,
+        "ref_align_score": 0.8112,
+        "raw_siglip_cos_to_ref": 0.5592,
+        "raw_dinov2_wire_cos_to_ref": 0.5996,
+        "raw_combined_cos_to_ref": 0.5794,
+        "ui_slop_penalty": 0.0,
+        "word_count": 83,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_self_visual": {
+        "v_det": 0.8694,
+        "n_findings": 1,
+        "passed_loupe": true,
+        "finding_counts": {
+          "cramped-spacing": 1
+        },
+        "taste_sim": 0.7651,
+        "style_sim": 0.9969,
+        "palette_l1_to_ref": 0.2023,
+        "ref_align_score": 0.8037,
+        "raw_siglip_cos_to_ref": 0.4754,
+        "raw_dinov2_wire_cos_to_ref": 0.5738,
+        "raw_combined_cos_to_ref": 0.5246,
+        "ui_slop_penalty": 0.0,
+        "word_count": 83,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_ref_visual": {
+        "v_det": 0.5599,
+        "n_findings": 6,
+        "passed_loupe": false,
+        "finding_counts": {
+          "sibling-size-mismatch": 1,
+          "text-collision": 5
+        },
+        "taste_sim": 0.8729,
+        "style_sim": 0.9973,
+        "palette_l1_to_ref": 0.1801,
+        "ref_align_score": 0.858,
+        "raw_siglip_cos_to_ref": 0.7273,
+        "raw_dinov2_wire_cos_to_ref": 0.9312,
+        "raw_combined_cos_to_ref": 0.8292,
+        "ui_slop_penalty": 0.0,
+        "word_count": 40,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      }
+    },
+    "stripe": {
+      "helium_craft_bon4": {
+        "v_det": 0.657,
+        "n_findings": 5,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 5
+        },
+        "taste_sim": 0.9196,
+        "style_sim": 0.9998,
+        "palette_l1_to_ref": 0.0761,
+        "ref_align_score": 0.9297,
+        "raw_siglip_cos_to_ref": 0.6654,
+        "raw_dinov2_wire_cos_to_ref": 0.7419,
+        "raw_combined_cos_to_ref": 0.7036,
+        "ui_slop_penalty": 1.0,
+        "word_count": 502,
+        "eyebrow_count": 4,
+        "chip_count": 7
+      },
+      "helium_planish_v4c": {
+        "v_det": 0.7866,
+        "n_findings": 3,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 3
+        },
+        "taste_sim": 0.9172,
+        "style_sim": 0.9995,
+        "palette_l1_to_ref": 0.1058,
+        "ref_align_score": 0.9138,
+        "raw_siglip_cos_to_ref": 0.7007,
+        "raw_dinov2_wire_cos_to_ref": 0.6489,
+        "raw_combined_cos_to_ref": 0.6748,
+        "ui_slop_penalty": 0.0,
+        "word_count": 202,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_self_visual": {
+        "v_det": 0.7866,
+        "n_findings": 3,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 3
+        },
+        "taste_sim": 0.917,
+        "style_sim": 0.9993,
+        "palette_l1_to_ref": 0.1035,
+        "ref_align_score": 0.9148,
+        "raw_siglip_cos_to_ref": 0.6825,
+        "raw_dinov2_wire_cos_to_ref": 0.6601,
+        "raw_combined_cos_to_ref": 0.6713,
+        "ui_slop_penalty": 0.1,
+        "word_count": 202,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "vlm_ref_visual": {
+        "v_det": 0.7866,
+        "n_findings": 3,
+        "passed_loupe": false,
+        "finding_counts": {
+          "cramped-spacing": 3
+        },
+        "taste_sim": 0.9107,
+        "style_sim": 0.9998,
+        "palette_l1_to_ref": 0.0612,
+        "ref_align_score": 0.9336,
+        "raw_siglip_cos_to_ref": 0.6796,
+        "raw_dinov2_wire_cos_to_ref": 0.7788,
+        "raw_combined_cos_to_ref": 0.7292,
+        "ui_slop_penalty": 0.0,
+        "word_count": 202,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      }
+    }
+  },
+  "blind_ballot": {
+    "primary_relative_path": "data/phase5a_vlm_visual/review.html",
+    "comparison": "helium_craft_bon4 vs vlm_self_visual",
+    "human_votes_status": "pending"
+  }
+}

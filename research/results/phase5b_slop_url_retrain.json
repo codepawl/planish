@@ -1,0 +1,80 @@
+{
+  "benchmark": "phase5b_slop_url_retrain",
+  "device": "cuda",
+  "dom_dropout_prob": 0.5,
+  "m_canon_train_count": 10,
+  "m_canon_heldout_ids": [
+    "astro",
+    "linear",
+    "rauno",
+    "stripe",
+    "vercel"
+  ],
+  "m_canon_upsample": 4,
+  "craft_auroc_drift": 0.0,
+  "disentanglement_drift": 0.0,
+  "before_active_v02": {
+    "craft_auroc_ge_075": 0.9818,
+    "disentanglement_ratio": 26.7524,
+    "phase2a_within_aes_auroc_full_dom": 0.9643,
+    "phase2a_within_aes_auroc_dom_zero": 0.9167,
+    "phase2a_all_auroc_full_dom": 0.9762,
+    "phase2a_all_auroc_dom_zero": 0.9444,
+    "m_canon_heldout_scores": {
+      "linear": 0.9447,
+      "stripe": 0.9994,
+      "vercel": 0.1883,
+      "rauno": 0.0095,
+      "astro": 0.9994
+    },
+    "m_canon_heldout_mean_slop": 0.6283,
+    "m_canon_heldout_fp_gt_050": 3,
+    "ood_slop_vs_clean_auroc": 0.5833,
+    "ood_mean_slop_positive": 0.6336,
+    "ood_mean_slop_negative": 0.4941,
+    "ood_scores": {
+      "p3b_p02_craft_bon4": 0.9924,
+      "p3b_p02_planish_guided": 0.0017,
+      "p4c_linear_helium_craft_bon4": 0.999,
+      "p4c_linear_helium_planish_v4c": 0.9149,
+      "p4c_teenage_engineering_helium_craft_bon4": 0.8092,
+      "p4c_teenage_engineering_helium_planish_v4c": 0.8604,
+      "p4c_rauno_helium_craft_bon4": 0.0015,
+      "p4c_rauno_helium_planish_v4c": 0.1063,
+      "p4c_stripe_helium_craft_bon4": 0.9979,
+      "p4c_stripe_helium_planish_v4c": 0.095
+    }
+  },
+  "after_phase5b_exp": {
+    "craft_auroc_ge_075": 0.9818,
+    "disentanglement_ratio": 26.7524,
+    "phase2a_within_aes_auroc_full_dom": 0.9167,
+    "phase2a_within_aes_auroc_dom_zero": 0.8333,
+    "phase2a_all_auroc_full_dom": 0.9444,
+    "phase2a_all_auroc_dom_zero": 0.8889,
+    "m_canon_heldout_scores": {
+      "linear": 0.0008,
+      "stripe": 0.7446,
+      "vercel": 0.0003,
+      "rauno": 0.0003,
+      "astro": 0.9987
+    },
+    "m_canon_heldout_mean_slop": 0.3489,
+    "m_canon_heldout_fp_gt_050": 2,
+    "ood_slop_vs_clean_auroc": 0.6667,
+    "ood_mean_slop_positive": 0.5851,
+    "ood_mean_slop_negative": 0.1681,
+    "ood_scores": {
+      "p3b_p02_craft_bon4": 0.9977,
+      "p3b_p02_planish_guided": 0.0008,
+      "p4c_linear_helium_craft_bon4": 0.8522,
+      "p4c_linear_helium_planish_v4c": 0.0939,
+      "p4c_teenage_engineering_helium_craft_bon4": 0.6658,
+      "p4c_teenage_engineering_helium_planish_v4c": 0.1792,
+      "p4c_rauno_helium_craft_bon4": 0.0008,
+      "p4c_rauno_helium_planish_v4c": 0.3809,
+      "p4c_stripe_helium_craft_bon4": 0.9934,
+      "p4c_stripe_helium_planish_v4c": 0.0185
+    }
+  }
+}
