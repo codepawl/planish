@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import concurrent.futures
 import json
 import os
@@ -56,7 +57,7 @@ SHARED_DEV_DEPS = {
     "vite-plugin-singlefile": "^2.3.0",
 }
 
-WIPE_TARGETS = ("src", "index.html", "dist", "vite.config.ts", "tsconfig.json", "public")
+KEEP_SHARED_VITE = {"node_modules", "package.json", "package-lock.json"}
 
 
 def _resolve_npm() -> str:
@@ -129,12 +130,13 @@ def _has_unsupported_deps(files: list[dict[str, str]]) -> str | None:  # house-l
 
 
 def _wipe_workspace() -> None:
-    for rel_target in WIPE_TARGETS:
-        target = SHARED_VITE / rel_target
-        if target.is_dir():
-            shutil.rmtree(target, ignore_errors=True)
-        elif target.exists():
-            target.unlink(missing_ok=True)
+    for entry in SHARED_VITE.iterdir():
+        if entry.name in KEEP_SHARED_VITE:
+            continue
+        if entry.is_dir():
+            shutil.rmtree(entry, ignore_errors=True)
+        elif entry.exists():
+            entry.unlink(missing_ok=True)
 
 
 def _write_app_files(files: list[dict[str, str]]) -> None:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
@@ -233,6 +235,15 @@ def _render_one_loupe(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Build arena-webdev-preferences pairs and render with loupe.")
+    parser.add_argument(
+        "--target-pairs",
+        type=int,
+        default=0,
+        help="Maximum built pairs (0 builds all eligible pairs in pairs_slice.json).",
+    )
+    args = parser.parse_args()
+
     if not SLICE_PATH.is_file():
         raise FileNotFoundError(f"Run phase2b_fetch_data.py first: {SLICE_PATH}")
 
@@ -241,7 +252,7 @@ def main() -> None:
     PROOFS_DIR.mkdir(parents=True, exist_ok=True)
 
     rows = json.loads(SLICE_PATH.read_text(encoding="utf-8"))
-    target_pairs = 70
+    target_pairs = args.target_pairs if args.target_pairs > 0 else len(rows)
     built_pairs: list[dict[str, object]] = []
     skipped_deps = 0
     failed_builds = 0
