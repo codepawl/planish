@@ -116,7 +116,19 @@ Four concrete adjustments triggered by real data in Pilot 0.5A and 0.5B:
 1. **Text Branch (Phase 1A)**: `Qwen/Qwen3-Embedding-0.6B` + prototype-anchored residual unit-sphere SPL (`craft_matched`) beat `consensus_plus_prototype` (`61.53%` vs `61.37%`, contested `54.56%` vs `54.07%`, `offdiag_cos=0.021`, `flip=1.000`), while `PRB` shortcut climbed even higher (`87.53%` pooled). Because gain over `consensus_plus_prototype` is not yet statistically significant (`p=0.920`), Phase 2 should test LoRA fine-tuning rather than frozen embeddings alone.
 2. **UI Branch (Phase 1B, `n=120`)**: `PlanishUIEnsemble` (`K=5`, `2.28 MB` safetensors staged locally) beat the no-orth ablation on Craft MAE (`0.1357` vs `0.1429`), Craft AUROC (`0.764` vs `0.753`), uncertainty spread (`0.0107` vs `0.0038`), and style-shift Craft invariance (`0.0054` vs `0.0096`), **but** heavy `orth_loss`/`hsic_loss` (`4.0`, `0.5`) suppressed Taste separation on the tiny CF test set (`ss=1`, `cb=3`). Phase 2 must expand validated counterfactuals (`>= 100` each), tune `orth`/`hsic` weights on validation, add an external canonical archive to lift `within_aes` beyond `0.557`, and only then upload `codepawl/planish` weights to Hugging Face.
 
-## 8. Pause / Reopen Criteria
+## 8. Phase 2A Findings (Scaled Counterfactuals + Supervised Slop Head)
+
+- `429/432` rendered cleanly (`75` clean parents, `145` valid `craft-break`, `32` valid `style-shift`, strict parent-grouped `60/20/20` split: `CB_test=33`, `SS_test=9`).
+- **Validation sweep rejected abstract `orth`/`hsic` penalties**: direct counterfactual invariance (`orth=0, hsic=0, cb_inv=0.5, ss_craft=1.0`) achieved validation ratio **`4.662`** (vs `3.949 - 4.232` with `orth`/`hsic > 0`).
+- **Held-out test (`K=5` `PlanishUIEnsemble`, `3.80 MB` `.safetensors`, `0.031 ms/page` GPU)**:
+  - Craft AUROC: **`0.894`** (MAE `0.125`), CB Craft diff **`0.770`**.
+  - CB Taste drift: **`0.057`** vs `0.464` ablation (**`8.1x` lower, Wilcoxon `p = 6.98e-10`**).
+  - SS Taste dist: **`0.994`** vs `0.828` ablation.
+  - Disentanglement Ratio: **`9.28`** vs `1.61` ablation.
+  - Supervised Dual-View Slop Head: **`0.964`** `within_aes` (vs RGB-only SigLIP **`0.905`**), **`0.976`** all, **`0.980`** `aes_vs_clean`.
+- **Open caveats before HF upload**: `style-shift` yield was `32/150` (CSS theme patch still tripped `loupe` contrast checks on Tailwind edge elements), `ss_craft_diff=0.150` (`0.147` ablation), and ensemble uncertainty spread flattened (`aes 0.0105` vs `cal 0.0115`).
+
+## 9. Pause / Reopen Criteria
 
 - **Pause / Revise Text Branch** if frozen + fine-tuned representations cannot clear length-only and consensus-only shortcuts by a statistically significant margin on `Personalized-RewardBench` and `PRISM`.
 - **Pause / Revise Dual-View Slop** if wireframe DINOv2 + DOM box-tree stats fail to separate templated SaaS clones from distinct layouts better than RGB-only embeddings on real `AesCode` / `OpenDesign` renders.

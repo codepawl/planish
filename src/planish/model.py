@@ -1,4 +1,4 @@
-"""PyTorch factorized Craft + orthogonal Taste UI valuation head and ensemble."""
+"""PyTorch factorized Craft + orthogonal Taste + supervised Slop UI head and ensemble."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def linear_hsic(features_a: torch.Tensor, features_b: torch.Tensor) -> torch.Ten
 
 
 class PlanishUIHead(nn.Module):
-    """Dual-view factorized head separating Shared Craft from unit-sphere Taste.
+    """Dual-view factorized head separating Shared Craft, unit-sphere Taste, and Slop.
 
     Uses explicit linear projection matrices `craft_proj` (W_c) and `taste_proj` (W_t)
     over concatenated normalized `[phi_struct, phi_surf]` so orthogonality
@@ -45,7 +45,6 @@ class PlanishUIHead(nn.Module):
         self.hidden_dim = hidden_dim
         self.taste_dim = taste_dim
 
-        # First-stage factorized linear projections (W_c and W_t).
         self.craft_proj = nn.Linear(self.input_dim, hidden_dim, bias=False)
         self.taste_proj = nn.Linear(self.input_dim, taste_dim, bias=False)
 
@@ -61,22 +60,30 @@ class PlanishUIHead(nn.Module):
             nn.Dropout(dropout),
             nn.Linear(taste_dim, taste_dim),
         )
+        self.slop_head = nn.Sequential(
+            nn.Linear(self.input_dim, hidden_dim),
+            nn.LayerNorm(hidden_dim),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(hidden_dim, 1),
+        )
 
     def forward(
         self,
         phi_struct: torch.Tensor,
         phi_surf: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Return (craft_prob in (0,1), taste_unit in R^{taste_dim}, craft_latent)."""
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Return (craft_prob, taste_unit, slop_prob, craft_latent)."""
         combined = torch.cat([phi_struct, phi_surf], dim=-1)
         craft_latent = self.craft_proj(combined)
-        craft_logit = self.craft_head(craft_latent).squeeze(-1)
-        craft_prob = torch.sigmoid(craft_logit)
+        craft_prob = torch.sigmoid(self.craft_head(craft_latent).squeeze(-1))
 
         raw_taste = self.taste_proj(combined)
         taste_delta = self.taste_refine(raw_taste)
         taste_unit = functional.normalize(raw_taste + taste_delta, p=2, dim=-1, eps=1e-6)
-        return craft_prob, taste_unit, craft_latent
+
+        slop_prob = torch.sigmoid(self.slop_head(combined).squeeze(-1))
+        return craft_prob, taste_unit, slop_prob, craft_latent
 
     def weight_orthogonality_loss(self) -> torch.Tensor:
         """Compute normalized Frobenius norm squared of W_c^T W_t."""
@@ -87,7 +94,7 @@ class PlanishUIHead(nn.Module):
 
 
 class PlanishUIEnsemble(nn.Module):
-    """Lightweight K-member ensemble outputting Craft mean, uncertainty std, and Taste mean."""
+    """Lightweight K-member ensemble outputting Craft mean/std, Taste mean, and Slop mean."""
 
     def __init__(
         self,
@@ -122,20 +129,38 @@ class PlanishUIEnsemble(nn.Module):
         self,
         phi_struct: torch.Tensor,
         phi_surf: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Return (mean_craft, std_craft, mean_taste_unit)."""
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Return (mean_craft, std_craft, mean_taste_unit, mean_slop)."""
         crafts = []
         tastes = []
+        slops = []
         for member in self.members:
-            craft_prob, taste_unit, _ = member(phi_struct, phi_surf)
+            craft_prob, taste_unit, slop_prob, _ = member(phi_struct, phi_surf)
             crafts.append(craft_prob)
             tastes.append(taste_unit)
+            slops.append(slop_prob)
         craft_stack = torch.stack(crafts, dim=0)
         taste_stack = torch.stack(tastes, dim=0)
+        slop_stack = torch.stack(slops, dim=0)
         mean_craft = craft_stack.mean(dim=0)
         std_craft = craft_stack.std(dim=0, unbiased=False)
         mean_taste = functional.normalize(taste_stack.mean(dim=0), p=2, dim=-1, eps=1e-6)
-        return mean_craft, std_craft, mean_taste
+        mean_slop = slop_stack.mean(dim=0)
+        return mean_craft, std_craft, mean_taste, mean_slop
+
+    def predict_dict(
+        self,
+        phi_struct: torch.Tensor,
+        phi_surf: torch.Tensor,
+    ) -> dict[str, torch.Tensor]:
+        """Named prediction dictionary convenience wrapper."""
+        mean_craft, std_craft, mean_taste, mean_slop = self.predict(phi_struct, phi_surf)
+        return {
+            "craft_mean": mean_craft,
+            "craft_std": std_craft,
+            "taste_unit": mean_taste,
+            "slop_prob": mean_slop,
+        }
 
 
 def save_ensemble_safetensors(
@@ -162,7 +187,10 @@ def save_ensemble_safetensors(
     return resolved
 
 
-def load_ensemble_safetensors(checkpoint_path: Path, device: str | torch.device = "cpu") -> tuple[PlanishUIEnsemble, dict[str, str]]:
+def load_ensemble_safetensors(
+    checkpoint_path: Path,
+    device: str | torch.device = "cpu",
+) -> tuple[PlanishUIEnsemble, dict[str, str]]:
     """Load `PlanishUIEnsemble` weights and metadata from a safetensors checkpoint."""
     from safetensors import safe_open
     from safetensors.torch import load_file

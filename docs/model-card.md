@@ -13,7 +13,7 @@ tags:
 
 This repository will host trained valuation heads and calibration artifacts for **`planish`**: factorized **Shared Craft**, **Steerable Taste**, and **Temporal MAYA** scoring for Visual/UI and Text generation.
 
-> **Status (`v0.1.0`)**: Only Pilot 0 and Pilot 0.5 feasibility probes are complete. No trained weights have been uploaded yet. Use `scripts/publish_hf.py` once Phase 1/2 produces validated checkpoints.
+> **Status (`v0.1.0`, Phase 2A staged)**: `planish_ui_permissive.safetensors` (`3.80 MB`, `K=5` `PlanishUIEnsemble`, 100% Apache-2.0/MIT) is trained and dry-run verified locally (`Craft AUROC 0.894`, `CB Taste drift 0.057` vs `0.464` ablation `p=6.98e-10`, `Disentanglement Ratio 9.28` vs `1.61`, `Slop within_aes AUROC 0.964` vs RGB-only `0.905`, `0.031 ms/page` on RTX 3060). Held pending owner sign-off and larger `style-shift` yield (`32/150` valid in Phase 2A).
 
 ## Intended Checkpoints
 
