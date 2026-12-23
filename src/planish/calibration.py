@@ -17,6 +17,7 @@ import numpy as np
 from planish.anti_slop import audit_ui_slop
 from planish.scoring import monotonic_lexicographic_score
 from planish.ui_features import compute_loupe_vdet, extract_html_structural_stats, fuse_dual_density
+from planish.visual_diff import build_visual_diff_packet
 
 AXES = ("density", "warmth", "expressiveness", "contrast_mood", "typographic_voice", "novelty")
 RECOMMENDED_STEPS = 6
@@ -586,6 +587,9 @@ class TasteStore:
         *,
         loupe_bin: str | None = None,
         use_neural: bool = True,
+        reference_png: str | None = None,
+        save_proof_dir: str | None = None,
+        max_words: int = 380,
     ) -> dict[str, object]:
         """Run `loupe` and optionally score rendered pixels with `PlanishUIEnsemble`."""
         target = str(html_or_url).strip()
@@ -601,10 +605,15 @@ class TasteStore:
             }
 
         neural_enabled = bool(use_neural) and os.environ.get("PLANISH_DISABLE_NEURAL", "") != "1"
+        need_proof = neural_enabled or bool(save_proof_dir) or bool(reference_png)
         flag = "--url" if is_url else "--file"
 
-        with tempfile.TemporaryDirectory(prefix="planish_loupe_") as proof_dir_str:
-            proof_dir = Path(proof_dir_str)
+        with tempfile.TemporaryDirectory(prefix="planish_loupe_") as temp_proof_str:
+            if save_proof_dir:
+                proof_dir = Path(save_proof_dir).expanduser().resolve()
+                proof_dir.mkdir(parents=True, exist_ok=True)
+            else:
+                proof_dir = Path(temp_proof_str)
             command = [
                 *resolved_loupe,
                 flag,
@@ -615,7 +624,7 @@ class TasteStore:
                 "--format",
                 "json",
             ]
-            if neural_enabled:
+            if need_proof:
                 command.extend(["--proof", str(proof_dir), "--themes", "light", "--dpr", "1", "--wait", "600"])
             try:
                 completed = subprocess.run(
@@ -710,9 +719,24 @@ class TasteStore:
                     }
 
             anti_slop_audit: dict[str, object] | None = None
+            html_raw = ""
             if html_path is not None and html_path.is_file():
                 html_raw = html_path.read_text(encoding="utf-8", errors="replace")
-                anti_slop_audit = audit_ui_slop(html_raw)
+                anti_slop_audit = audit_ui_slop(html_raw, max_words=max_words)
+
+            persisted_draft_png: str | None = None
+            if save_proof_dir and desktop_png.is_file():
+                persisted_draft_png = str(desktop_png)
+
+            visual_diff_packet: dict[str, object] | None = None
+            if reference_png or save_proof_dir:
+                visual_diff_packet = build_visual_diff_packet(
+                    html_text=html_raw,
+                    draft_png_path=persisted_draft_png,
+                    reference_png_path=str(Path(reference_png).expanduser().resolve()) if reference_png else None,
+                    loupe_payload=payload,
+                    max_words=max_words,
+                )
 
             if scoring_mode != "neural_ensemble" and html_path is not None:
                 stats = extract_html_structural_stats(html_path)
@@ -766,6 +790,12 @@ class TasteStore:
         }
         if anti_slop_audit is not None:
             result["anti_slop"] = anti_slop_audit
+        if visual_diff_packet is not None:
+            result["artifacts"] = {
+                "draft_png": persisted_draft_png,
+                "reference_png": str(Path(reference_png).expanduser().resolve()) if reference_png else None,
+            }
+            result["visual_diff"] = visual_diff_packet
         if neural_payload is not None:
             result["neural"] = neural_payload
         return result

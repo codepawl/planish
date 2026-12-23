@@ -48,6 +48,8 @@ Full JSON outputs live in [`research/results/`](./research/results) and the appe
 | Phase 2C (Scale + Leakage Audit) | `arena-webdev-preferences` (`480` rows, `296/297` Vite build **`99.7%`**, **`293` usable**, **`112` craft-matched**, `test=89`, `cm=34`) + `purvanshi/TASTE` (`160` image components, strict image-disjoint `test=6,570`, `5,400` contested) | Legacy `prompt_id` split leaked **`488/496` test images (`98.39%`)** and **`6,360/6,600` test pairs**. On strict image-disjoint `TASTE` (`0%` overlap), `raw_siglip` dropped from `64.36%` to **`57.40%` `proto` (`56.35%` cont)** and **`57.43%` `bt_probe` (`55.96%` cont)**. On scaled WebDev Arena, `phase2a_v2_frozen_bt` reached **`58.43%`** vs `44.94%` `craft_only` (**`p=0.0054`**). Joint SGD Phase 2C.2 reached `56.13%` `bt_probe` (`6.66` disentanglement). |
 | Phase 2D (Frozen Hybrid Basis) | Same strict image-disjoint `TASTE` (`test=6,570`, `5,400` contested) + scaled WebDev (`test=89`) | Frozen train-only CB-whitened pluralistic basis (`20` dims) plus generalized Fisher `SS/CB` vectors (`12` dims) plus `taste_refine` residual (`2,176` params/member). **Beat 768-d `raw_siglip` on 32 dims:** **`59.13%` `proto`** (`56.81%` cont, **`p=0.0018`**) and **`58.46%` `bt_probe`** (`56.06%` cont, `p=0.0527`), beating single-vector ablation (`55.80%`, **`p=7.97e-13`**). Scaled WebDev **`57.30%`** vs `44.94%` `craft_only` (`p=0.0096`). Published as `planish_ui_human_taste.safetensors` (`dis=3.71` alone). |
 | Phase 2E (Block-Split Ablation) | Frozen `[:20]` pluralistic + trainable `[20:32]` `CB/SS` in one shared 32-d `L2` sphere | Isolated `[:20]` slice kept **`58.26%` `proto` / `57.66%` `bt_probe`**, while full `[:32]` dropped to `56.56%` / `56.26%` and `dis=5.02` (`cb=0.127`). Confirmed the Pareto floor of one shared 32-d `L2` sphere and motivated shipping two dedicated checkpoints. |
+| Phase 4C (DOM + Anti-Slop) | 4 live `M_canon` rebuilds (`gemini-4-helium`, Google Fonts unlocked, DOM CSS + `anti_slop.py`) | vs blind `N=4`: `loupe` pass **`0.50 -> 0.75`**, `V_det` **`0.761 -> 0.914`**, findings **`3.50 -> 1.00`**, `ui_slop` **`1.000 -> 0.000`**, eyebrows **`2.25 -> 0.00`**, chips **`10.00 -> 0.00`**, words **`396 -> 152`**, raw `SigLIP+DINOv2` **`0.640 -> 0.659`**. Honest blind human vote tied (`2W-2L`, `p=1.0`; `8/8` Left across 4B+4C). |
+| Phase 5A + 5C (`v0.3.0` Visual-Diff + Craft-Repair) | Closed 2-step loop: `vlm_ref_visual` followed by up to 2 surgical `loupe` craft-repair passes | `vlm_ref_visual` jumped raw `SigLIP+DINOv2` **`0.659 -> 0.819`** (`teenage_engineering +0.314`, `rauno +0.250`, `palette_l1 0.119 -> 0.087`). Craft-repair closed `rauno` (`6 -> 0` findings, `V_det 0.560 -> 0.961`) and `stripe` (`3 -> 0`, `0.787 -> 1.000`): final **`4/4` pass (`100%`), `0.00` findings, `V_det 0.990`, `raw_avg 0.817`, `ui_slop 0.025`, `138.8` words**. |
 
 ## Quickstart
 
@@ -65,6 +67,13 @@ uv run --no-project --with pytest --with numpy --with pillow pytest tests -v
 
 # Start the stdio MCP server (for batten or any MCP client)
 PYTHONPATH=src uv run --no-project --with numpy --with pillow python mcp/server.py
+
+# Audit HTML UI or plain LLM text for slop (v0.3.0)
+planish audit-slop path/to/page.html --mode ui --max-words 320
+planish audit-slop "Seamlessly elevate your workflow." --mode text
+
+# Render via loupe and emit a visual-diff + craft-repair packet (v0.3.0)
+planish critique-diff path/to/page.html --workspace demo --ref-png ref.png --save-proof-dir out/proof
 ```
 
 Or install in editable mode:

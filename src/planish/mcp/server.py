@@ -63,13 +63,16 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "taste_score_render",
-        "description": "Score a rendered HTML file or URL via loupe and return monotonic craft score plus 3-channel critique.",
+        "description": "Score a rendered HTML file or URL via loupe and return monotonic craft score, 3-channel critique, anti-slop audit, and optional visual-diff packet.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "workspace_id": {"type": "string"},
                 "context": {"type": "string", "default": "general"},
                 "html_or_url": {"type": "string"},
+                "reference_png": {"type": "string", "description": "Optional target reference PNG path for visual-diff critique."},
+                "save_proof_dir": {"type": "string", "description": "Optional directory to persist rendered desktop-light.png."},
+                "max_words": {"type": "integer", "minimum": 40, "maximum": 4000, "default": 380},
             },
             "required": ["workspace_id", "html_or_url"],
         },
@@ -102,6 +105,9 @@ def _dispatch_tool(store: TasteStore, tool_name: str, arguments: dict[str, Any])
             workspace_id=str(arguments["workspace_id"]),
             html_or_url=str(arguments["html_or_url"]),
             context=str(arguments.get("context", "general")),
+            reference_png=str(arguments["reference_png"]) if arguments.get("reference_png") else None,
+            save_proof_dir=str(arguments["save_proof_dir"]) if arguments.get("save_proof_dir") else None,
+            max_words=int(arguments.get("max_words", 380)),
         )
     raise ValueError(f"Unknown tool: {tool_name}")
 

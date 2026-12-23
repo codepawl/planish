@@ -6,7 +6,10 @@ import argparse
 import json
 import sys
 
+from pathlib import Path
+
 from planish import __version__
+from planish.anti_slop import audit_text_slop, audit_ui_slop
 from planish.calibration import TasteStore, _resolve_loupe_command, load_catalog
 from planish.hub import resolve_checkpoint
 from planish.mcp.server import serve_stdio
@@ -75,11 +78,42 @@ def main(argv: list[str] | None = None) -> int:
     score_parser.add_argument("--workspace", required=True)
     score_parser.add_argument("--context", default="general")
 
+    slop_parser = subparsers.add_parser("audit-slop", help="Audit HTML UI or plain text for AI slop.")
+    slop_parser.add_argument("path_or_text")
+    slop_parser.add_argument("--mode", choices=["ui", "text"], default="ui")
+    slop_parser.add_argument("--max-words", type=int, default=380)
+
+    diff_parser = subparsers.add_parser(
+        "critique-diff",
+        help="Render a target via loupe and emit a visual-diff + craft-repair packet.",
+    )
+    diff_parser.add_argument("target")
+    diff_parser.add_argument("--workspace", required=True)
+    diff_parser.add_argument("--context", default="general")
+    diff_parser.add_argument("--ref-png", default=None)
+    diff_parser.add_argument("--save-proof-dir", default=None)
+    diff_parser.add_argument("--max-words", type=int, default=380)
+
     args = parser.parse_args(argv)
     if args.command == "doctor":
         return _cmd_doctor()
     if args.command == "mcp":
         serve_stdio()
+        return 0
+    if args.command == "audit-slop":
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        candidate_path = Path(args.path_or_text)
+        raw_content = (
+            candidate_path.read_text(encoding="utf-8", errors="replace")
+            if candidate_path.is_file()
+            else str(args.path_or_text)
+        )
+        audit_payload = (
+            audit_text_slop(raw_content)
+            if args.mode == "text"
+            else audit_ui_slop(raw_content, max_words=args.max_words)
+        )
+        print(json.dumps(audit_payload, indent=2))
         return 0
 
     store = TasteStore()
@@ -95,6 +129,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "score":
         print(json.dumps(store.score_render(args.workspace, args.target, args.context), indent=2))
+        return 0
+    if args.command == "critique-diff":
+        print(
+            json.dumps(
+                store.score_render(
+                    args.workspace,
+                    args.target,
+                    args.context,
+                    reference_png=args.ref_png,
+                    save_proof_dir=args.save_proof_dir,
+                    max_words=args.max_words,
+                ),
+                indent=2,
+            )
+        )
         return 0
     return 1
 

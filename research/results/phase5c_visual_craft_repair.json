@@ -1,0 +1,290 @@
+{
+  "benchmark": "phase5c_visual_craft_repair",
+  "generator_model": "gemini-4-helium",
+  "usage": {
+    "calls": 3,
+    "prompt_tokens": 38613,
+    "completion_tokens": 30836,
+    "thoughts_tokens": 6325,
+    "total_tokens": 75774
+  },
+  "final_summary": {
+    "loupe_pass_rate": 1.0,
+    "mean_v_det": 0.9902,
+    "mean_n_findings": 0.0,
+    "mean_raw_combined_cos": 0.8169,
+    "mean_palette_l1_to_ref": 0.0878,
+    "mean_ui_slop_penalty": 0.025,
+    "mean_word_count": 138.8
+  },
+  "per_site": {
+    "linear": {
+      "accepted_tag": "base_vlm_ref",
+      "before": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_details": [],
+        "craft_pred": 0.9767,
+        "raw_siglip_cos_to_ref": 0.7967,
+        "raw_dinov2_wire_cos_to_ref": 0.9444,
+        "raw_combined_cos_to_ref": 0.8705,
+        "palette_l1_to_ref": 0.0771,
+        "ui_slop_penalty": 0.0,
+        "word_count": 208,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "after": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_details": [],
+        "craft_pred": 0.9767,
+        "raw_siglip_cos_to_ref": 0.7967,
+        "raw_dinov2_wire_cos_to_ref": 0.9444,
+        "raw_combined_cos_to_ref": 0.8705,
+        "palette_l1_to_ref": 0.0771,
+        "ui_slop_penalty": 0.0,
+        "word_count": 208,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "rounds": []
+    },
+    "teenage_engineering": {
+      "accepted_tag": "base_vlm_ref",
+      "before": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_details": [],
+        "craft_pred": 0.0204,
+        "raw_siglip_cos_to_ref": 0.8033,
+        "raw_dinov2_wire_cos_to_ref": 0.8919,
+        "raw_combined_cos_to_ref": 0.8476,
+        "palette_l1_to_ref": 0.0281,
+        "ui_slop_penalty": 0.1,
+        "word_count": 105,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "after": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_details": [],
+        "craft_pred": 0.0204,
+        "raw_siglip_cos_to_ref": 0.8033,
+        "raw_dinov2_wire_cos_to_ref": 0.8919,
+        "raw_combined_cos_to_ref": 0.8476,
+        "palette_l1_to_ref": 0.0281,
+        "ui_slop_penalty": 0.1,
+        "word_count": 105,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "rounds": []
+    },
+    "rauno": {
+      "accepted_tag": "repair_r2",
+      "before": {
+        "v_det": 0.5599,
+        "n_findings": 6,
+        "passed_loupe": false,
+        "finding_details": [
+          {
+            "kind": "sibling-size-mismatch",
+            "severity": "warning",
+            "selector": "div.app > header.scrubber-bar[aria-label=\"Archive navigation\"]",
+            "message": "Same-row icon buttons differ in size: button.scrubber-tick \"Spring Detent\" is 5x32px while button.scrubber-tick \"Overview\" is 38x32px",
+            "fix": ""
+          },
+          {
+            "kind": "text-collision",
+            "severity": "warning",
+            "selector": "#heroCard > h1.hero-type > span.line:nth-of-type(1)",
+            "message": "",
+            "fix": ""
+          },
+          {
+            "kind": "text-collision",
+            "severity": "warning",
+            "selector": "#heroCard > h1.hero-type > span.line.indent:nth-of-type(2)",
+            "message": "",
+            "fix": ""
+          },
+          {
+            "kind": "text-collision",
+            "severity": "warning",
+            "selector": "#heroCard > h1.hero-type > span.line:nth-of-type(3)",
+            "message": "",
+            "fix": ""
+          },
+          {
+            "kind": "text-collision",
+            "severity": "warning",
+            "selector": "#heroCard > h1.hero-type > span.line.indent:nth-of-type(4)",
+            "message": "",
+            "fix": ""
+          },
+          {
+            "kind": "text-collision",
+            "severity": "warning",
+            "selector": "#heroCard > h1.hero-type > span.line:nth-of-type(5)",
+            "message": "",
+            "fix": ""
+          }
+        ],
+        "craft_pred": 0.0862,
+        "raw_siglip_cos_to_ref": 0.7273,
+        "raw_dinov2_wire_cos_to_ref": 0.9312,
+        "raw_combined_cos_to_ref": 0.8292,
+        "palette_l1_to_ref": 0.1801,
+        "ui_slop_penalty": 0.0,
+        "word_count": 40,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "after": {
+        "v_det": 0.9608,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_details": [],
+        "craft_pred": 0.0369,
+        "raw_siglip_cos_to_ref": 0.7175,
+        "raw_dinov2_wire_cos_to_ref": 0.9228,
+        "raw_combined_cos_to_ref": 0.8202,
+        "palette_l1_to_ref": 0.1849,
+        "ui_slop_penalty": 0.0,
+        "word_count": 40,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "accepted": true,
+          "metrics": {
+            "v_det": 0.8869,
+            "n_findings": 1,
+            "passed_loupe": true,
+            "finding_details": [
+              {
+                "kind": "cramped-spacing",
+                "severity": "warning",
+                "selector": "#heroCard",
+                "message": "Text sits too close to container edge (top/bottom min 0px, left/right min 56px)",
+                "fix": ""
+              }
+            ],
+            "craft_pred": 0.0502,
+            "raw_siglip_cos_to_ref": 0.7343,
+            "raw_dinov2_wire_cos_to_ref": 0.9275,
+            "raw_combined_cos_to_ref": 0.8309,
+            "palette_l1_to_ref": 0.1829,
+            "ui_slop_penalty": 0.0,
+            "word_count": 40,
+            "eyebrow_count": 0,
+            "chip_count": 0
+          }
+        },
+        {
+          "round": 2,
+          "accepted": true,
+          "metrics": {
+            "v_det": 0.9608,
+            "n_findings": 0,
+            "passed_loupe": true,
+            "finding_details": [],
+            "craft_pred": 0.0369,
+            "raw_siglip_cos_to_ref": 0.7175,
+            "raw_dinov2_wire_cos_to_ref": 0.9228,
+            "raw_combined_cos_to_ref": 0.8202,
+            "palette_l1_to_ref": 0.1849,
+            "ui_slop_penalty": 0.0,
+            "word_count": 40,
+            "eyebrow_count": 0,
+            "chip_count": 0
+          }
+        }
+      ]
+    },
+    "stripe": {
+      "accepted_tag": "repair_r1",
+      "before": {
+        "v_det": 0.7866,
+        "n_findings": 3,
+        "passed_loupe": false,
+        "finding_details": [
+          {
+            "kind": "cramped-spacing",
+            "severity": "warning",
+            "selector": "#developers > div.container.dev-grid > div.dev-copy:nth-of-type(1) > div.dev-meta",
+            "message": "Text sits too close to container edge (top/bottom min 2px, left/right min 0px)",
+            "fix": ""
+          },
+          {
+            "kind": "cramped-spacing",
+            "severity": "warning",
+            "selector": "#metrics > div.container.metrics-grid > div.metric-cell:nth-of-type(1)",
+            "message": "Text sits too close to container edge (top/bottom min 35px, left/right min 0px)",
+            "fix": ""
+          },
+          {
+            "kind": "cramped-spacing",
+            "severity": "warning",
+            "selector": "div.hero-visual:nth-of-type(2) > div.checkout-card:nth-of-type(1) > div.checkout-body:nth-of-type(2) > div.line-items:nth-of-type(1)",
+            "message": "Text sits too close to container edge (top/bottom min 1px, left/right min 0px)",
+            "fix": ""
+          }
+        ],
+        "craft_pred": 0.8706,
+        "raw_siglip_cos_to_ref": 0.6796,
+        "raw_dinov2_wire_cos_to_ref": 0.7788,
+        "raw_combined_cos_to_ref": 0.7292,
+        "palette_l1_to_ref": 0.0612,
+        "ui_slop_penalty": 0.0,
+        "word_count": 202,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "after": {
+        "v_det": 1.0,
+        "n_findings": 0,
+        "passed_loupe": true,
+        "finding_details": [],
+        "craft_pred": 0.8703,
+        "raw_siglip_cos_to_ref": 0.6795,
+        "raw_dinov2_wire_cos_to_ref": 0.7789,
+        "raw_combined_cos_to_ref": 0.7292,
+        "palette_l1_to_ref": 0.0612,
+        "ui_slop_penalty": 0.0,
+        "word_count": 202,
+        "eyebrow_count": 0,
+        "chip_count": 0
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "accepted": true,
+          "metrics": {
+            "v_det": 1.0,
+            "n_findings": 0,
+            "passed_loupe": true,
+            "finding_details": [],
+            "craft_pred": 0.8703,
+            "raw_siglip_cos_to_ref": 0.6795,
+            "raw_dinov2_wire_cos_to_ref": 0.7789,
+            "raw_combined_cos_to_ref": 0.7292,
+            "palette_l1_to_ref": 0.0612,
+            "ui_slop_penalty": 0.0,
+            "word_count": 202,
+            "eyebrow_count": 0,
+            "chip_count": 0
+          }
+        }
+      ]
+    }
+  }
+}
