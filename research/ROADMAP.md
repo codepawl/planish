@@ -111,7 +111,12 @@ Four concrete adjustments triggered by real data in Pilot 0.5A and 0.5B:
 3. `taste_export_brief(workspace_id, context, dials)`: converts `z_{u,c}` and user dials (density, warmth, `kappa_u`, anti-slop `eta`) into concrete OKLCH tokens, font/radius/spacing rules, 1-2 low-saturation exemplars from `M_canon`, and an explicit negative AI-slop constraint list.
 4. `taste_score_render(workspace_id, context, html_or_url)`: calls `loupe` to render and score deterministic Craft + Taste alignment + Slop density, returning structured 3-channel grounded critique patches.
 
-## 7. Pause / Reopen Criteria
+## 7. Phase 1 Findings & Phase 2 Targets
+
+1. **Text Branch (Phase 1A)**: `Qwen/Qwen3-Embedding-0.6B` + prototype-anchored residual unit-sphere SPL (`craft_matched`) beat `consensus_plus_prototype` (`61.53%` vs `61.37%`, contested `54.56%` vs `54.07%`, `offdiag_cos=0.021`, `flip=1.000`), while `PRB` shortcut climbed even higher (`87.53%` pooled). Because gain over `consensus_plus_prototype` is not yet statistically significant (`p=0.920`), Phase 2 should test LoRA fine-tuning rather than frozen embeddings alone.
+2. **UI Branch (Phase 1B, `n=120`)**: `PlanishUIEnsemble` (`K=5`, `2.28 MB` safetensors staged locally) beat the no-orth ablation on Craft MAE (`0.1357` vs `0.1429`), Craft AUROC (`0.764` vs `0.753`), uncertainty spread (`0.0107` vs `0.0038`), and style-shift Craft invariance (`0.0054` vs `0.0096`), **but** heavy `orth_loss`/`hsic_loss` (`4.0`, `0.5`) suppressed Taste separation on the tiny CF test set (`ss=1`, `cb=3`). Phase 2 must expand validated counterfactuals (`>= 100` each), tune `orth`/`hsic` weights on validation, add an external canonical archive to lift `within_aes` beyond `0.557`, and only then upload `codepawl/planish` weights to Hugging Face.
+
+## 8. Pause / Reopen Criteria
 
 - **Pause / Revise Text Branch** if frozen + fine-tuned representations cannot clear length-only and consensus-only shortcuts by a statistically significant margin on `Personalized-RewardBench` and `PRISM`.
 - **Pause / Revise Dual-View Slop** if wireframe DINOv2 + DOM box-tree stats fail to separate templated SaaS clones from distinct layouts better than RGB-only embeddings on real `AesCode` / `OpenDesign` renders.

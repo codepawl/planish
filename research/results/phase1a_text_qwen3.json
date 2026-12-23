@@ -1,0 +1,369 @@
+{
+  "embedding_model": "Qwen/Qwen3-Embedding-0.6B",
+  "pooling": "last_token_left_pad",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 3060",
+  "part_a_prb_all3": {
+    "Art_and_Entertainment": {
+      "global_consensus_no_profile": {
+        "accuracy": 0.896551724137931,
+        "hits": 104,
+        "total": 116,
+        "wilson_95_ci": [
+          0.8278536066247961,
+          0.9398273016252179
+        ]
+      },
+      "zero_shot_profile_cosine": {
+        "accuracy": 0.47413793103448276,
+        "hits": 55,
+        "total": 116,
+        "wilson_95_ci": [
+          0.38556404980879977,
+          0.564369804000982
+        ]
+      },
+      "orth_residual_profile_probe": {
+        "accuracy": 0.7327586206896551,
+        "hits": 85,
+        "total": 116,
+        "wilson_95_ci": [
+          0.6457194617498804,
+          0.8048758539620843
+        ],
+        "val_acc": 0.643478274345398
+      },
+      "oracle_rubric_cosine": {
+        "accuracy": 0.9655172413793104,
+        "hits": 112,
+        "total": 116,
+        "wilson_95_ci": [
+          0.9146804588951801,
+          0.9865101725287494
+        ]
+      },
+      "mcnemar_orth_vs_50": 5.444609183150127e-07
+    },
+    "Lifestyle_and_Personal_Development": {
+      "global_consensus_no_profile": {
+        "accuracy": 0.8859060402684564,
+        "hits": 132,
+        "total": 149,
+        "wilson_95_ci": [
+          0.8248795064677622,
+          0.9275341438711456
+        ]
+      },
+      "zero_shot_profile_cosine": {
+        "accuracy": 0.35570469798657717,
+        "hits": 53,
+        "total": 149,
+        "wilson_95_ci": [
+          0.28334947627010315,
+          0.4353132457770878
+        ]
+      },
+      "orth_residual_profile_probe": {
+        "accuracy": 0.6711409395973155,
+        "hits": 100,
+        "total": 149,
+        "wilson_95_ci": [
+          0.5922355109668321,
+          0.7414435861399878
+        ],
+        "val_acc": 0.75
+      },
+      "oracle_rubric_cosine": {
+        "accuracy": 0.9463087248322147,
+        "hits": 141,
+        "total": 149,
+        "wilson_95_ci": [
+          0.8976369859864399,
+          0.9725457574489924
+        ]
+      },
+      "mcnemar_orth_vs_50": 3.56711566194444e-05
+    },
+    "Society_and_Culture": {
+      "global_consensus_no_profile": {
+        "accuracy": 0.8827160493827161,
+        "hits": 143,
+        "total": 162,
+        "wilson_95_ci": [
+          0.8240849439426832,
+          0.92361711341051
+        ]
+      },
+      "zero_shot_profile_cosine": {
+        "accuracy": 0.43209876543209874,
+        "hits": 70,
+        "total": 162,
+        "wilson_95_ci": [
+          0.35826245936171863,
+          0.5090807240111018
+        ]
+      },
+      "orth_residual_profile_probe": {
+        "accuracy": 0.6419753086419753,
+        "hits": 104,
+        "total": 162,
+        "wilson_95_ci": [
+          0.5656471605733965,
+          0.7117261832834331
+        ],
+        "val_acc": 0.7080745100975037
+      },
+      "oracle_rubric_cosine": {
+        "accuracy": 0.9691358024691358,
+        "hits": 157,
+        "total": 162,
+        "wilson_95_ci": [
+          0.9297919438117005,
+          0.9867460619760845
+        ]
+      },
+      "mcnemar_orth_vs_50": 0.00037503967887026716
+    },
+    "POOLED_ALL3": {
+      "global_consensus_no_profile": {
+        "accuracy": 0.8752941176470588,
+        "hits": 372,
+        "total": 425,
+        "wilson_95_ci": [
+          0.8404826820534267,
+          0.9033819639445707
+        ]
+      },
+      "zero_shot_profile_cosine": {
+        "accuracy": 0.40941176470588236,
+        "hits": 174,
+        "total": 425,
+        "wilson_95_ci": [
+          0.3636765991636743,
+          0.4567698655954298
+        ]
+      },
+      "orth_residual_profile_probe": {
+        "accuracy": 0.6964705882352941,
+        "hits": 296,
+        "total": 425,
+        "wilson_95_ci": [
+          0.6511588247019294,
+          0.7382624790023512
+        ],
+        "val_acc": 0.75
+      },
+      "oracle_rubric_cosine": {
+        "accuracy": 0.9411764705882353,
+        "hits": 400,
+        "total": 425,
+        "wilson_95_ci": [
+          0.9146070623478669,
+          0.9598419729162365
+        ]
+      },
+      "mcnemar_orth_vs_50": 3.378437270245377e-16
+    }
+  },
+  "part_b_prism_residual_spl": {
+    "n_test_queries": 1245,
+    "methods": {
+      "global_consensus_no_user": {
+        "accuracy": 0.6088353413654618,
+        "hits": 758,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5814324856056245,
+          0.6355686381741386
+        ],
+        "high_craft_gap": {
+          "accuracy": 0.6798732171156894,
+          "hits": 429,
+          "total": 631,
+          "wilson_95_ci": [
+            0.6424781876010128,
+            0.7150914021356349
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5358306188925082,
+          "hits": 329,
+          "total": 614,
+          "wilson_95_ci": [
+            0.49628285693232355,
+            0.5749328236723242
+          ]
+        }
+      },
+      "zero_shot_support_prototype": {
+        "accuracy": 0.563855421686747,
+        "hits": 702,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5361544455152507,
+          0.5911635569975993
+        ],
+        "high_craft_gap": {
+          "accuracy": 0.6053882725832013,
+          "hits": 382,
+          "total": 631,
+          "wilson_95_ci": [
+            0.5667247476728619,
+            0.6427763775913415
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5211726384364821,
+          "hits": 320,
+          "total": 614,
+          "wilson_95_ci": [
+            0.4816504252736121,
+            0.5604315678109525
+          ]
+        }
+      },
+      "consensus_plus_prototype": {
+        "accuracy": 0.6136546184738956,
+        "hits": 764,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5862977441794235,
+          0.640312285450366
+        ],
+        "val_alpha": 3.5,
+        "val_acc": 0.6279257465698144,
+        "high_craft_gap": {
+          "accuracy": 0.6846275752773375,
+          "hits": 432,
+          "total": 631,
+          "wilson_95_ci": [
+            0.6473476006890736,
+            0.7196731676309217
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5407166123778502,
+          "hits": 332,
+          "total": 614,
+          "wilson_95_ci": [
+            0.5011678653797079,
+            0.5797590443983011
+          ]
+        }
+      },
+      "residual_spl_raw": {
+        "accuracy": 0.6120481927710844,
+        "hits": 762,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5846756833270288,
+          0.6387313776860852
+        ],
+        "val_acc": 0.6238902340597255,
+        "diagnostics": {
+          "user_latent_mean_std": 0.02693033218383789,
+          "user_latent_mean_offdiag_cos": 0.12373364716768265,
+          "counter_support_resid_flip_rate": 1.0,
+          "learned_alpha": 5.780073165893555,
+          "learned_res_gate": 0.3521697521209717
+        },
+        "high_craft_gap": {
+          "accuracy": 0.6862123613312203,
+          "hits": 433,
+          "total": 631,
+          "wilson_95_ci": [
+            0.6489717022069765,
+            0.7211994589741346
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5358306188925082,
+          "hits": 329,
+          "total": 614,
+          "wilson_95_ci": [
+            0.49628285693232355,
+            0.5749328236723242
+          ]
+        }
+      },
+      "residual_spl_craft_matched": {
+        "accuracy": 0.6152610441767068,
+        "hits": 766,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5879201139621216,
+          0.6418928842843433
+        ],
+        "val_acc": 0.6206618240516546,
+        "diagnostics": {
+          "user_latent_mean_std": 0.027754630893468857,
+          "user_latent_mean_offdiag_cos": 0.021089939400553703,
+          "counter_support_resid_flip_rate": 1.0,
+          "learned_alpha": 5.8490214347839355,
+          "learned_res_gate": 0.34296509623527527
+        },
+        "high_craft_gap": {
+          "accuracy": 0.6830427892234548,
+          "hits": 431,
+          "total": 631,
+          "wilson_95_ci": [
+            0.6457239823677692,
+            0.7181463930911103
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5456026058631922,
+          "hits": 335,
+          "total": 614,
+          "wilson_95_ci": [
+            0.5060566526337669,
+            0.5845814863176031
+          ]
+        }
+      },
+      "ref_bge_small_cons_plus_proto": {
+        "accuracy": 0.6016064257028112,
+        "high_craft_gap": {
+          "accuracy": 0.662379421221865,
+          "hits": 412,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6243196973373288,
+            0.6984457524957313
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5409309791332263,
+          "hits": 337,
+          "total": 623,
+          "wilson_95_ci": [
+            0.5016690481049082,
+            0.5796912373028535
+          ]
+        }
+      }
+    },
+    "mcnemar": {
+      "res_raw_vs_consensus": {
+        "a_only": 48,
+        "b_only": 44,
+        "p_value": 0.7546517496104984
+      },
+      "res_cm_vs_consensus": {
+        "a_only": 57,
+        "b_only": 49,
+        "p_value": 0.4967543930289459
+      },
+      "res_cm_vs_blend": {
+        "a_only": 50,
+        "b_only": 48,
+        "p_value": 0.9196068309220428
+      },
+      "blend_vs_consensus": {
+        "a_only": 65,
+        "b_only": 59,
+        "p_value": 0.6535984498230588
+      }
+    }
+  }
+}

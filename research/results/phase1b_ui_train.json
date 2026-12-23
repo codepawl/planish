@@ -1,0 +1,89 @@
+{
+  "dataset": "AesCode-358K (n=120 sequential prefix) + planish calibration (n=12) + counterfactuals",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 3060",
+  "n_attempted": 168,
+  "n_rendered_non_blank": 165,
+  "n_errors": 0,
+  "n_blank": 3,
+  "aescode_summary": {
+    "n_rendered": 120,
+    "loupe_pass_rate": 0.525,
+    "v_det_mean": 0.8183677792549133,
+    "token_prevalence": {
+      "tailwindcss": 1.0,
+      "inter_font": 0.35833333333333334,
+      "indigo_purple_violet": 0.8666666666666667,
+      "dark_slate": 0.7166666666666667,
+      "gradient": 0.9,
+      "grid_3col": 0.925,
+      "pill_radius": 0.9333333333333333,
+      "rounded_card": 0.975
+    },
+    "n_cliche": 108,
+    "n_non_cliche": 12
+  },
+  "dual_view_fusion_audit": {
+    "max": {
+      "aes_vs_clean_auroc": 0.9197916666666668,
+      "within_aes_auroc": 0.2874228395061728
+    },
+    "weighted_0.65": {
+      "aes_vs_clean_auroc": 0.9770833333333333,
+      "within_aes_auroc": 0.5138888888888888
+    },
+    "weighted_0.80": {
+      "aes_vs_clean_auroc": 0.9875,
+      "within_aes_auroc": 0.5574845679012346
+    },
+    "geometric_0.65": {
+      "aes_vs_clean_auroc": 0.9750000000000001,
+      "within_aes_auroc": 0.5239197530864197
+    }
+  },
+  "split": {
+    "train_size": 125,
+    "test_size": 40,
+    "cf_train_cb": 12,
+    "cf_train_ss": 8,
+    "cf_test_cb": 3,
+    "cf_test_ss": 1
+  },
+  "ensemble_ablation_no_orth_no_cf": {
+    "test_craft_mae": 0.1429295688867569,
+    "test_craft_auroc_ge_075": 0.7527472527472527,
+    "heldout_craft_break_pairs": {
+      "n_pairs": 3,
+      "mean_abs_craft_diff": 0.5295925239721934,
+      "mean_taste_cos_dist": 0.21652249495188394
+    },
+    "heldout_style_shift_pairs": {
+      "n_pairs": 1,
+      "mean_abs_craft_diff": 0.009621620178222656,
+      "mean_taste_cos_dist": 1.3249734342098236
+    },
+    "uncertainty_mean_aes": 0.006853225640952587,
+    "uncertainty_mean_cal": 0.006588175427168608
+  },
+  "ensemble_planish_full_orth_cf": {
+    "test_craft_mae": 0.13566868007183075,
+    "test_craft_auroc_ge_075": 0.7637362637362638,
+    "heldout_craft_break_pairs": {
+      "n_pairs": 3,
+      "mean_abs_craft_diff": 0.5155225694179535,
+      "mean_taste_cos_dist": 0.2847767372926076
+    },
+    "heldout_style_shift_pairs": {
+      "n_pairs": 1,
+      "mean_abs_craft_diff": 0.00544583797454834,
+      "mean_taste_cos_dist": 0.3100302815437317
+    },
+    "uncertainty_mean_aes": 0.010734093375504017,
+    "uncertainty_mean_cal": 0.0038292736280709505
+  },
+  "local_checkpoint": {
+    "path": "data/artifacts/planish_ui_permissive.safetensors",
+    "bytes": 2285476,
+    "hf_uploaded": false
+  }
+}
