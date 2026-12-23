@@ -1,0 +1,84 @@
+{
+  "dataset": "SamuelBang/AesCode-358K (sequential streamed prefix)",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 3060",
+  "models": {
+    "struct": "facebook/dinov2-small",
+    "surf": "google/siglip-base-patch16-224"
+  },
+  "n_attempted_total": 46,
+  "n_aescode_attempted": 40,
+  "n_errors": 0,
+  "errors": [],
+  "n_blank": 0,
+  "n_rendered_non_blank": 46,
+  "token_prevalence_aescode_40": {
+    "tailwindcss": 1.0,
+    "inter_font": 0.325,
+    "indigo_purple_violet": 0.875,
+    "dark_slate": 0.7,
+    "gradient": 0.95,
+    "grid_3col": 0.9,
+    "pill_radius": 0.95,
+    "rounded_card": 0.95
+  },
+  "loupe_aescode_summary": {
+    "pass_rate_non_blank": 0.1,
+    "v_det_mean": 0.6156139419249427,
+    "v_det_median": 0.6570468198150567,
+    "v_det_min": 0.29523016692401427,
+    "n_fail_lt_075": 31,
+    "n_pass_ge_090": 3,
+    "finding_kind_totals": {
+      "unlabeled-input": 30,
+      "tiny-target": 52,
+      "unlabeled-control": 27,
+      "contrast-check": 56,
+      "cramped-spacing": 18,
+      "weak-hierarchy": 2,
+      "sibling-size-mismatch": 3,
+      "distorted-image": 1,
+      "text-collision": 2,
+      "badge-pill-sprawl": 1,
+      "action-overload": 1,
+      "crowded-targets": 1
+    }
+  },
+  "auroc_aescode_vs_curated": {
+    "rgb_siglip": 0.8416666666666667,
+    "wireframe_dinov2": 0.7375,
+    "dual_visual": 0.8895833333333334,
+    "dual_full_dom_palette": 0.9854166666666667
+  },
+  "intragroup_cosine_similarity": {
+    "rgb_siglip": {
+      "aescode_website": 0.5422338247299194,
+      "aescode_all": 0.531615138053894,
+      "curated_distinct": 0.5432289838790894
+    },
+    "wireframe_dinov2": {
+      "aescode_website": 0.7300350069999695,
+      "aescode_all": 0.6988974809646606,
+      "curated_distinct": 0.7168447971343994
+    }
+  },
+  "within_aescode_only": {
+    "n_aes_rendered": 40,
+    "n_cliche_gradient_card": 38,
+    "n_non_cliche": 2,
+    "auroc_cliche_vs_non_cliche": {
+      "rgb_siglip": 0.11842105263157894,
+      "wireframe_dinov2": 0.75,
+      "dual_visual": 0.23684210526315788,
+      "dual_full_dom_palette": 0.2631578947368421
+    }
+  },
+  "maya_and_aggregator_real": {
+    "maya_mult_std_aes": 0.14974935915421825,
+    "maya_add_std_aes": 0.07084114226442563,
+    "maya_mult_cliche_corr": -0.020405797581554093,
+    "maya_add_cliche_corr": -0.022488823087778182,
+    "mono_inversions_fail_over_pass": 0,
+    "hard_inversions_fail_over_pass": 0
+  }
+}

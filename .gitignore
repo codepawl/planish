@@ -1,0 +1,26 @@
+# Raw datasets, caches, renders, and local taste state
+data/
+.planish/
+*.npz
+*.parquet
+*.jsonl
+*.vtk
+*.db
+*.db-wal
+*.db-shm
+
+# Python packaging and virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# OS and temp files
+*.lock
+.DS_Store
+Thumbs.db
+*.tmp

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>High-Density Ledger</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f2f2ef; color: #181816; padding: 36px 48px; min-height: 720px; }
+  main { max-width: 1140px; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 700; margin-bottom: 18px; }
+  .sheet { background: #ffffff; padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .hdr, .entry { display: grid; grid-template-columns: 120px 1fr 140px 140px 120px; gap: 16px; padding: 12px 14px; font-size: 14px; align-items: center; }
+  .hdr { font-weight: 700; color: #3f3f3a; background: #e8e8e3; }
+  .entry { background: #f9f9f6; font-variant-numeric: tabular-nums; }
+  .num { text-align: right; font-weight: 600; }
+</style></head>
+<body><main>
+  <h1>Quarterly Settlement Ledger</h1>
+  <section class="sheet">
+    <div class="hdr"><span>Ref</span><span>Counterparty</span><span class="num">Gross</span><span class="num">Fee</span><span class="num">Net</span></div>
+    <div class="entry"><span>LD-4091</span><span>Northstar Components</span><span class="num">$14,200.00</span><span class="num">$142.00</span><span class="num">$14,058.00</span></div>
+    <div class="entry"><span>LD-4092</span><span>Kuro Precision Cast</span><span class="num">$8,750.00</span><span class="num">$87.50</span><span class="num">$8,662.50</span></div>
+    <div class="entry"><span>LD-4093</span><span>Vesper Acoustics</span><span class="num">$22,400.00</span><span class="num">$224.00</span><span class="num">$22,176.00</span></div>
+    <div class="entry"><span>LD-4094</span><span>Mercator Optical</span><span class="num">$6,120.00</span><span class="num">$61.20</span><span class="num">$6,058.80</span></div>
+  </section>
+</main></body></html>

@@ -1,0 +1,130 @@
+{
+  "dataset": "QiyaoMa/Personalized-RewardBench::Art_and_Entertainment",
+  "license": "Apache-2.0",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "split": {
+    "grouped_by": "sha1(profile_text)",
+    "seed": 42,
+    "train": 536,
+    "val": 115,
+    "test": 116
+  },
+  "length_audit_full": {
+    "mean_len_chosen": 601.2490221642764,
+    "mean_len_rejected": 576.0560625814863,
+    "chosen_longer_rate_full": 0.5814863102998696
+  },
+  "lexical_shortcut_audit_full": {
+    "given your": {
+      "chosen_rate": 0.028683181225554105,
+      "rejected_rate": 0.05345501955671447
+    },
+    "based on your": {
+      "chosen_rate": 0.03650586701434159,
+      "rejected_rate": 0.054758800521512385
+    },
+    "your interest": {
+      "chosen_rate": 0.028683181225554105,
+      "rejected_rate": 0.0847457627118644
+    },
+    "however": {
+      "chosen_rate": 0.13689700130378096,
+      "rejected_rate": 0.06779661016949153
+    }
+  },
+  "methods_test": {
+    "length_only": {
+      "accuracy": 0.5172413793103449,
+      "hits": 60,
+      "total": 116,
+      "wilson_95_ci": [
+        0.4272213833893858,
+        0.606156047404093
+      ]
+    },
+    "global_consensus_no_profile": {
+      "accuracy": 0.8448275862068966,
+      "hits": 98,
+      "total": 116,
+      "wilson_95_ci": [
+        0.768014696914081,
+        0.8995339189554964
+      ]
+    },
+    "zero_shot_profile_cosine": {
+      "accuracy": 0.5,
+      "hits": 58,
+      "total": 116,
+      "wilson_95_ci": [
+        0.4104811374777458,
+        0.5895188625222542
+      ]
+    },
+    "trained_bt_no_swap": {
+      "accuracy": 0.8362068965517241,
+      "hits": 97,
+      "total": 116,
+      "wilson_95_ci": [
+        0.7582995871792455,
+        0.8925603132935922
+      ],
+      "val_accuracy": 0.7913043478260869,
+      "diagnostics": {
+        "user_latent_mean_std": 0.09522683173418045,
+        "user_latent_mean_offdiag_cos": 0.9906042814254761,
+        "global_bias_l2": 0.7308670282363892
+      }
+    },
+    "trained_spl_swap_mirror": {
+      "accuracy": 0.853448275862069,
+      "hits": 99,
+      "total": 116,
+      "wilson_95_ci": [
+        0.7777948316863268,
+        0.90644249957999
+      ],
+      "val_accuracy": 0.7913043478260869,
+      "diagnostics": {
+        "user_latent_mean_std": 0.08814357966184616,
+        "user_latent_mean_offdiag_cos": 0.9628891348838806,
+        "global_bias_l2": 0.9617395401000977
+      }
+    },
+    "oracle_rubric_cosine_upper_bound": {
+      "accuracy": 0.9224137931034483,
+      "hits": 107,
+      "total": 116,
+      "wilson_95_ci": [
+        0.8591003368857403,
+        0.958646717554492
+      ]
+    }
+  },
+  "mcnemar_test": {
+    "spl_vs_bt": {
+      "a_only": 2,
+      "b_only": 0,
+      "p_value": 0.5
+    },
+    "spl_vs_consensus": {
+      "a_only": 2,
+      "b_only": 1,
+      "p_value": 1.0
+    },
+    "spl_vs_length": {
+      "a_only": 50,
+      "b_only": 11,
+      "p_value": 4.588831219506234e-07
+    },
+    "bt_vs_consensus": {
+      "a_only": 2,
+      "b_only": 3,
+      "p_value": 1.0
+    },
+    "zeroshot_vs_length": {
+      "a_only": 25,
+      "b_only": 27,
+      "p_value": 0.8898839652765371
+    }
+  }
+}

@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "planish"
+version = "0.1.0"
+description = "Factorized Shared Craft, Steerable Taste, and Temporal MAYA valuation, calibration, and MCP server for AI design agents."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "CodePawl" }]
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+ml = [
+    "torch>=2.4",
+    "transformers>=4.46",
+    "scikit-learn>=1.5",
+    "scipy>=1.13",
+    "pandas>=2.2",
+    "pyarrow>=17.0",
+    "huggingface-hub>=0.26",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+planish = "planish.cli:main"
+
+[project.urls]
+Repository = "https://github.com/codepawl/planish"
+HuggingFace = "https://huggingface.co/codepawl/planish"
+Issues = "https://github.com/codepawl/planish/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]

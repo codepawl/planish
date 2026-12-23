@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Warm Paper Docs</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #fbfaf7; color: #19191b; display: grid; grid-template-columns: 248px 1fr; min-height: 720px; }
+  aside { background: #efede6; padding: 32px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .brand { font-size: 16px; font-weight: 700; margin-bottom: 18px; }
+  aside a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; color: #2d2c28; text-decoration: none; font-size: 14px; border-radius: 6px; }
+  aside a.active { background: #19191b; color: #fbfaf7; font-weight: 600; }
+  article { max-width: 720px; padding: 52px 60px; }
+  h1 { font-size: 36px; letter-spacing: -0.02em; margin-bottom: 16px; }
+  p { font-size: 16px; line-height: 1.65; color: #3b3a36; margin-bottom: 22px; }
+  pre { background: #19191b; color: #f4f4f0; padding: 20px 24px; border-radius: 6px; font-size: 13px; line-height: 1.6; margin-bottom: 24px; }
+  h2 { font-size: 22px; margin-bottom: 10px; }
+</style></head>
+<body>
+  <aside>
+    <div class="brand">Manual / v0.1</div>
+    <a class="active" href="#gate">Craft Gate</a>
+    <a href="#taste">Taste Encoder</a>
+    <a href="#maya">MAYA Utility</a>
+    <a href="#mcp">MCP Server</a>
+  </aside>
+  <article>
+    <h1>Monotonic Craft Gating</h1>
+    <p>Keep baseline craft terms outside the multiplicative gate and clip taste and novelty utilities inside the unit interval so broken layouts can never outrank clean ones.</p>
+    <pre>score = lam0 * f_craft - gamma * max(0, tau_c - f_craft)
+      + sigmoid((f_craft - tau_c) / beta) * (lam1 * u_taste + lam2 * u_maya)</pre>
+    <h2>Why hard filters stay in ablations</h2>
+    <p>Every smooth gate must beat a simple threshold filter on held-out evaluations before replacing it in production.</p>
+  </article>
+</body></html>

@@ -1,0 +1,235 @@
+{
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 3060",
+  "part1_unit_sphere_spl_prism": {
+    "n_test_queries": 1245,
+    "methods": {
+      "global_consensus_no_user": {
+        "accuracy": 0.5855421686746988,
+        "hits": 729,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5579556958320501,
+          0.6126023830059187
+        ],
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5168539325842697,
+          "hits": 322,
+          "total": 623,
+          "wilson_95_ci": [
+            0.4776310935330612,
+            0.5558702004583702
+          ]
+        }
+      },
+      "consensus_plus_prototype": {
+        "accuracy": 0.6016064257028112,
+        "hits": 749,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5741397704617006,
+          0.6284479945430228
+        ],
+        "val_alpha": 12.5,
+        "val_acc": 0.6311541565778854,
+        "high_craft_gap": {
+          "accuracy": 0.662379421221865,
+          "hits": 412,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6243196973373288,
+            0.6984457524957313
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5409309791332263,
+          "hits": 337,
+          "total": 623,
+          "wilson_95_ci": [
+            0.5016690481049082,
+            0.5796912373028535
+          ]
+        }
+      },
+      "old_spl_euclidean_collapsed_ref": {
+        "accuracy": 0.5863453815261044,
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5184590690208668,
+          "hits": 323,
+          "total": 623,
+          "wilson_95_ci": [
+            0.4792308060648659,
+            0.5574610873543208
+          ]
+        },
+        "diagnostics": {
+          "user_latent_mean_std": 0.0022542979568243027,
+          "user_latent_mean_offdiag_cos": 0.004576498176902533,
+          "counter_support_resid_flip_rate": 0.9991967871485944,
+          "learned_scale": 0.5196462869644165
+        }
+      },
+      "fixed_spl_unit_sphere_raw": {
+        "accuracy": 0.5855421686746988,
+        "hits": 729,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5579556958320501,
+          0.6126023830059187
+        ],
+        "val_acc": 0.6053268765133172,
+        "diagnostics": {
+          "user_latent_mean_std": 0.11880439519882202,
+          "user_latent_mean_norm": 1.0,
+          "user_latent_mean_offdiag_cos": 0.07898034900426865,
+          "counter_support_resid_flip_rate": 0.9991967871485944,
+          "learned_scale": 0.12944303452968597
+        },
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5168539325842697,
+          "hits": 322,
+          "total": 623,
+          "wilson_95_ci": [
+            0.4776310935330612,
+            0.5558702004583702
+          ]
+        }
+      },
+      "fixed_spl_unit_sphere_craft_matched": {
+        "accuracy": 0.58714859437751,
+        "hits": 731,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5595727520046828,
+          0.6141882954499612
+        ],
+        "val_acc": 0.6045197740112994,
+        "diagnostics": {
+          "user_latent_mean_std": 0.12182304263114929,
+          "user_latent_mean_norm": 1.0,
+          "user_latent_mean_offdiag_cos": 0.016691887751221657,
+          "counter_support_resid_flip_rate": 0.9991967871485944,
+          "learned_scale": 0.2365344762802124
+        },
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5200642054574639,
+          "hits": 324,
+          "total": 623,
+          "wilson_95_ci": [
+            0.48083092032978764,
+            0.5590515725171544
+          ]
+        }
+      }
+    },
+    "mcnemar": {
+      "unit_raw_vs_consensus": {
+        "a_only": 5,
+        "b_only": 5,
+        "p_value": 1.0
+      },
+      "unit_cm_vs_consensus": {
+        "a_only": 18,
+        "b_only": 16,
+        "p_value": 0.8641662404406816
+      },
+      "unit_raw_vs_blend": {
+        "a_only": 44,
+        "b_only": 64,
+        "p_value": 0.06701041475229527
+      },
+      "unit_cm_vs_blend": {
+        "a_only": 48,
+        "b_only": 66,
+        "p_value": 0.11093931188461242
+      },
+      "unit_cm_vs_unit_raw": {
+        "a_only": 18,
+        "b_only": 16,
+        "p_value": 0.8641662404406816
+      }
+    }
+  },
+  "part2_dual_view_fusion_and_loupe": {
+    "n_pages": 46,
+    "within_aes_counts": {
+      "cliche": 38,
+      "non_cliche": 2
+    },
+    "loupe_findings_vs_warnings": {
+      "aescode_pass_rate": 0.575,
+      "curated_pass_rate": 0.6666666666666666,
+      "curated_total_findings": 9,
+      "total_warnings_all_46": 124,
+      "note": "craft_00_swiss and craft_03_dashboard had 4 real cramped-spacing findings each (left/right padding 0px on border-bottom rows), NOT advisory warnings."
+    },
+    "fusion_comparison": {
+      "max": {
+        "aes_vs_curated_visual_auroc": 0.8895833333333334,
+        "aes_vs_curated_full_auroc": 0.9854166666666667,
+        "within_aes_visual_auroc": 0.23684210526315788,
+        "within_aes_full_auroc": 0.2631578947368421
+      },
+      "weighted_0.50": {
+        "aes_vs_curated_visual_auroc": 0.8770833333333334,
+        "aes_vs_curated_full_auroc": 0.9895833333333334,
+        "within_aes_visual_auroc": 0.375,
+        "within_aes_full_auroc": 0.5
+      },
+      "weighted_0.65": {
+        "aes_vs_curated_visual_auroc": 0.8541666666666667,
+        "aes_vs_curated_full_auroc": 0.9916666666666667,
+        "within_aes_visual_auroc": 0.5263157894736842,
+        "within_aes_full_auroc": 0.7105263157894737
+      },
+      "weighted_0.80": {
+        "aes_vs_curated_visual_auroc": 0.8041666666666666,
+        "aes_vs_curated_full_auroc": 0.9875,
+        "within_aes_visual_auroc": 0.6447368421052632,
+        "within_aes_full_auroc": 0.8092105263157894
+      },
+      "geometric_0.65": {
+        "aes_vs_curated_visual_auroc": 0.8083333333333333,
+        "aes_vs_curated_full_auroc": 0.9833333333333334,
+        "within_aes_visual_auroc": 0.618421052631579,
+        "within_aes_full_auroc": 0.8157894736842105
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Run unit tests
+        run: uv run --no-project --python 3.12 --with pytest --with numpy --with pillow pytest tests -v
+      - name: Run planish doctor
+        env:
+          PYTHONPATH: src
+        run: uv run --no-project --python 3.12 --with numpy --with pillow python -m planish.cli doctor

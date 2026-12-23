@@ -1,0 +1,576 @@
+{
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 3060",
+  "part_a_prb_all3": {
+    "Art_and_Entertainment": {
+      "name": "Art_and_Entertainment",
+      "n_total": 767,
+      "split": {
+        "train": 536,
+        "val": 115,
+        "test": 116
+      },
+      "chosen_longer_rate_full": 0.5814863102998696,
+      "lexical_cues_full": {
+        "your interest": {
+          "chosen_rate": 0.028683181225554105,
+          "rejected_rate": 0.0847457627118644
+        },
+        "based on your": {
+          "chosen_rate": 0.03650586701434159,
+          "rejected_rate": 0.054758800521512385
+        },
+        "given your": {
+          "chosen_rate": 0.028683181225554105,
+          "rejected_rate": 0.05345501955671447
+        },
+        "however": {
+          "chosen_rate": 0.13689700130378096,
+          "rejected_rate": 0.06779661016949153
+        }
+      },
+      "methods_test": {
+        "length_only": {
+          "accuracy": 0.5172413793103449,
+          "hits": 60,
+          "total": 116,
+          "wilson_95_ci": [
+            0.4272213833893858,
+            0.606156047404093
+          ]
+        },
+        "global_consensus_no_profile": {
+          "accuracy": 0.8448275862068966,
+          "hits": 98,
+          "total": 116,
+          "wilson_95_ci": [
+            0.768014696914081,
+            0.8995339189554964
+          ]
+        },
+        "zero_shot_profile_cosine": {
+          "accuracy": 0.5086206896551724,
+          "hits": 59,
+          "total": 116,
+          "wilson_95_ci": [
+            0.41883837502353843,
+            0.597850340373201
+          ]
+        },
+        "orth_residual_profile_probe": {
+          "accuracy": 0.7068965517241379,
+          "hits": 82,
+          "total": 116,
+          "wilson_95_ci": [
+            0.6184998084985228,
+            0.7820293610232235
+          ],
+          "val_acc": 0.626086950302124
+        },
+        "oracle_rubric_cosine": {
+          "accuracy": 0.9224137931034483,
+          "hits": 107,
+          "total": 116,
+          "wilson_95_ci": [
+            0.8591003368857403,
+            0.958646717554492
+          ]
+        }
+      },
+      "mcnemar_orth_vs_50_coinflip": 9.685884063140466e-06
+    },
+    "Lifestyle_and_Personal_Development": {
+      "name": "Lifestyle_and_Personal_Development",
+      "n_total": 989,
+      "split": {
+        "train": 692,
+        "val": 148,
+        "test": 149
+      },
+      "chosen_longer_rate_full": 0.5672396359959555,
+      "lexical_cues_full": {
+        "your interest": {
+          "chosen_rate": 0.021233569261880688,
+          "rejected_rate": 0.08998988877654196
+        },
+        "based on your": {
+          "chosen_rate": 0.10616784630940344,
+          "rejected_rate": 0.13043478260869565
+        },
+        "given your": {
+          "chosen_rate": 0.16177957532861476,
+          "rejected_rate": 0.21334681496461072
+        },
+        "however": {
+          "chosen_rate": 0.1698685540950455,
+          "rejected_rate": 0.06066734074823053
+        }
+      },
+      "methods_test": {
+        "length_only": {
+          "accuracy": 0.5906040268456376,
+          "hits": 88,
+          "total": 149,
+          "wilson_95_ci": [
+            0.5103379352958405,
+            0.6663157043489466
+          ]
+        },
+        "global_consensus_no_profile": {
+          "accuracy": 0.8657718120805369,
+          "hits": 129,
+          "total": 149,
+          "wilson_95_ci": [
+            0.8017578731644082,
+            0.9113994128089913
+          ]
+        },
+        "zero_shot_profile_cosine": {
+          "accuracy": 0.4228187919463087,
+          "hits": 63,
+          "total": 149,
+          "wilson_95_ci": [
+            0.346416767951242,
+            0.5031005019809764
+          ]
+        },
+        "orth_residual_profile_probe": {
+          "accuracy": 0.6711409395973155,
+          "hits": 100,
+          "total": 149,
+          "wilson_95_ci": [
+            0.5922355109668321,
+            0.7414435861399878
+          ],
+          "val_acc": 0.7094594836235046
+        },
+        "oracle_rubric_cosine": {
+          "accuracy": 0.9194630872483222,
+          "hits": 137,
+          "total": 149,
+          "wilson_95_ci": [
+            0.8645097716151664,
+            0.9533311526662551
+          ]
+        }
+      },
+      "mcnemar_orth_vs_50_coinflip": 3.56711566194444e-05
+    },
+    "Society_and_Culture": {
+      "name": "Society_and_Culture",
+      "n_total": 1074,
+      "split": {
+        "train": 751,
+        "val": 161,
+        "test": 162
+      },
+      "chosen_longer_rate_full": 0.6191806331471136,
+      "lexical_cues_full": {
+        "your interest": {
+          "chosen_rate": 0.036312849162011177,
+          "rejected_rate": 0.1005586592178771
+        },
+        "based on your": {
+          "chosen_rate": 0.019553072625698324,
+          "rejected_rate": 0.04655493482309125
+        },
+        "given your": {
+          "chosen_rate": 0.06610800744878957,
+          "rejected_rate": 0.11452513966480447
+        },
+        "however": {
+          "chosen_rate": 0.2206703910614525,
+          "rejected_rate": 0.11080074487895716
+        }
+      },
+      "methods_test": {
+        "length_only": {
+          "accuracy": 0.6234567901234568,
+          "hits": 101,
+          "total": 162,
+          "wilson_95_ci": [
+            0.5468001503049009,
+            0.6943940617445161
+          ]
+        },
+        "global_consensus_no_profile": {
+          "accuracy": 0.8333333333333334,
+          "hits": 135,
+          "total": 162,
+          "wilson_95_ci": [
+            0.7683691891132086,
+            0.8828551834202177
+          ]
+        },
+        "zero_shot_profile_cosine": {
+          "accuracy": 0.4012345679012346,
+          "hits": 65,
+          "total": 162,
+          "wilson_95_ci": [
+            0.3288889195785681,
+            0.4781557107818983
+          ]
+        },
+        "orth_residual_profile_probe": {
+          "accuracy": 0.6296296296296297,
+          "hits": 102,
+          "total": 162,
+          "wilson_95_ci": [
+            0.5530698981926206,
+            0.7001840244592673
+          ],
+          "val_acc": 0.7080745100975037
+        },
+        "oracle_rubric_cosine": {
+          "accuracy": 0.9753086419753086,
+          "hits": 158,
+          "total": 162,
+          "wilson_95_ci": [
+            0.9382406490883602,
+            0.9903570673018957
+          ]
+        }
+      },
+      "mcnemar_orth_vs_50_coinflip": 0.001207221375320773
+    },
+    "POOLED_ALL3": {
+      "name": "POOLED_ALL3",
+      "n_total": 2830,
+      "split": {
+        "train": 1981,
+        "val": 424,
+        "test": 425
+      },
+      "chosen_longer_rate_full": 0.5908127208480566,
+      "lexical_cues_full": {
+        "your interest": {
+          "chosen_rate": 0.028975265017667843,
+          "rejected_rate": 0.09257950530035336
+        },
+        "based on your": {
+          "chosen_rate": 0.05441696113074205,
+          "rejected_rate": 0.07809187279151944
+        },
+        "given your": {
+          "chosen_rate": 0.08939929328621908,
+          "rejected_rate": 0.13250883392226148
+        },
+        "however": {
+          "chosen_rate": 0.18021201413427562,
+          "rejected_rate": 0.08162544169611308
+        }
+      },
+      "methods_test": {
+        "length_only": {
+          "accuracy": 0.6141176470588235,
+          "hits": 261,
+          "total": 425,
+          "wilson_95_ci": [
+            0.567010383575194,
+            0.6591804335464543
+          ]
+        },
+        "global_consensus_no_profile": {
+          "accuracy": 0.851764705882353,
+          "hits": 362,
+          "total": 425,
+          "wilson_95_ci": [
+            0.8148357308025306,
+            0.8823916333147147
+          ]
+        },
+        "zero_shot_profile_cosine": {
+          "accuracy": 0.40705882352941175,
+          "hits": 173,
+          "total": 425,
+          "wilson_95_ci": [
+            0.3613859336549433,
+            0.45439680291608553
+          ]
+        },
+        "orth_residual_profile_probe": {
+          "accuracy": 0.731764705882353,
+          "hits": 311,
+          "total": 425,
+          "wilson_95_ci": [
+            0.687705459811683,
+            0.7716717667137261
+          ],
+          "val_acc": 0.724056601524353
+        },
+        "oracle_rubric_cosine": {
+          "accuracy": 0.9294117647058824,
+          "hits": 395,
+          "total": 425,
+          "wilson_95_ci": [
+            0.9010198364344821,
+            0.9501105578892453
+          ]
+        }
+      },
+      "mcnemar_orth_vs_50_coinflip": 3.3781709377223765e-22
+    }
+  },
+  "part_b_prism_multipair_spl": {
+    "dataset": "HannahRoseKirk/prism-alignment",
+    "license": "prompts CC-BY-4.0 / responses CC-BY-NC-4.0 (research-only)",
+    "n_pairs_used": 16434,
+    "n_users_used": 1388,
+    "split_users": {
+      "train": 971,
+      "val": 208,
+      "test": 209
+    },
+    "n_test_queries": 1245,
+    "n_high_craft_gap": 622,
+    "n_craft_matched_contested": 623,
+    "val_abs_cons_median": 0.26617491245269775,
+    "methods_test": {
+      "length_only": {
+        "accuracy": 0.5959839357429719,
+        "hits": 742,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5684719170277929,
+          0.6229054578185665
+        ],
+        "high_craft_gap": {
+          "accuracy": 0.6318327974276527,
+          "hits": 393,
+          "total": 622,
+          "wilson_95_ci": [
+            0.5932281831601477,
+            0.6688190137340199
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5601926163723917,
+          "hits": 349,
+          "total": 623,
+          "wilson_95_ci": [
+            0.5209649956471369,
+            0.5986824828936892
+          ]
+        }
+      },
+      "global_consensus_no_user": {
+        "accuracy": 0.5855421686746988,
+        "hits": 729,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5579556958320501,
+          0.6126023830059187
+        ],
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5168539325842697,
+          "hits": 322,
+          "total": 623,
+          "wilson_95_ci": [
+            0.4776310935330612,
+            0.5558702004583702
+          ]
+        }
+      },
+      "zero_shot_support_prototype": {
+        "accuracy": 0.5301204819277109,
+        "hits": 660,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5023471082113764,
+          0.5577085533512887
+        ],
+        "high_craft_gap": {
+          "accuracy": 0.5530546623794212,
+          "hits": 344,
+          "total": 622,
+          "wilson_95_ci": [
+            0.5137758808112795,
+            0.5916821374510076
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.507223113964687,
+          "hits": 316,
+          "total": 623,
+          "wilson_95_ci": [
+            0.46804124799393254,
+            0.5463164494309666
+          ]
+        }
+      },
+      "consensus_plus_prototype": {
+        "accuracy": 0.6016064257028112,
+        "hits": 749,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5741397704617006,
+          0.6284479945430228
+        ],
+        "val_tuned_alpha": 12.5,
+        "val_acc": 0.6311541565778854,
+        "high_craft_gap": {
+          "accuracy": 0.662379421221865,
+          "hits": 412,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6243196973373288,
+            0.6984457524957313
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5409309791332263,
+          "hits": 337,
+          "total": 623,
+          "wilson_95_ci": [
+            0.5016690481049082,
+            0.5796912373028535
+          ]
+        }
+      },
+      "trained_set_encoder_no_swap": {
+        "accuracy": 0.5807228915662651,
+        "hits": 723,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5531063153223605,
+          0.6078428576655819
+        ],
+        "val_acc": 0.6020984665052461,
+        "diagnostics": {
+          "user_latent_mean_std": 0.1585523784160614,
+          "user_latent_mean_offdiag_cos": 0.017071880400180817,
+          "counter_support_resid_flip_rate": 0.9991967871485944,
+          "learned_scale": 0.6844751238822937
+        },
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.507223113964687,
+          "hits": 316,
+          "total": 623,
+          "wilson_95_ci": [
+            0.46804124799393254,
+            0.5463164494309666
+          ]
+        }
+      },
+      "trained_spl_raw_swap": {
+        "accuracy": 0.5863453815261044,
+        "hits": 730,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5587641865951165,
+          0.6133953765511899
+        ],
+        "val_acc": 0.6037126715092817,
+        "diagnostics": {
+          "user_latent_mean_std": 0.0022542979568243027,
+          "user_latent_mean_offdiag_cos": 0.004576498176902533,
+          "counter_support_resid_flip_rate": 0.9991967871485944,
+          "learned_scale": 0.5196462869644165
+        },
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5184590690208668,
+          "hits": 323,
+          "total": 623,
+          "wilson_95_ci": [
+            0.4792308060648659,
+            0.5574610873543208
+          ]
+        }
+      },
+      "trained_spl_craft_matched": {
+        "accuracy": 0.5863453815261044,
+        "hits": 730,
+        "total": 1245,
+        "wilson_95_ci": [
+          0.5587641865951165,
+          0.6133953765511899
+        ],
+        "val_acc": 0.6037126715092817,
+        "diagnostics": {
+          "user_latent_mean_std": 0.0028869151137769222,
+          "user_latent_mean_offdiag_cos": 0.0007247905014082789,
+          "counter_support_resid_flip_rate": 0.9991967871485944,
+          "learned_scale": 0.5040198564529419
+        },
+        "high_craft_gap": {
+          "accuracy": 0.6543408360128617,
+          "hits": 407,
+          "total": 622,
+          "wilson_95_ci": [
+            0.6161215142647385,
+            0.6906654479528234
+          ]
+        },
+        "craft_matched_contested": {
+          "accuracy": 0.5184590690208668,
+          "hits": 323,
+          "total": 623,
+          "wilson_95_ci": [
+            0.4792308060648659,
+            0.5574610873543208
+          ]
+        }
+      }
+    },
+    "mcnemar_all": {
+      "spl_raw_vs_consensus": {
+        "a_only": 1,
+        "b_only": 0,
+        "p_value": 1.0
+      },
+      "spl_cm_vs_consensus": {
+        "a_only": 1,
+        "b_only": 0,
+        "p_value": 1.0
+      },
+      "spl_cm_vs_spl_raw": {
+        "a_only": 0,
+        "b_only": 0,
+        "p_value": 1.0
+      },
+      "spl_cm_vs_no_swap": {
+        "a_only": 11,
+        "b_only": 4,
+        "p_value": 0.11846923828124999
+      },
+      "blend_vs_consensus": {
+        "a_only": 65,
+        "b_only": 45,
+        "p_value": 0.06956519633623025
+      },
+      "proto_vs_length": {
+        "a_only": 249,
+        "b_only": 331,
+        "p_value": 0.0007561671123333723
+      }
+    }
+  }
+}

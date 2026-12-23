@@ -1,0 +1,530 @@
+"""Active UI taste calibration, SQLite state, brief export, and render scoring."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import time
+from pathlib import Path
+
+import numpy as np
+
+from planish.scoring import monotonic_lexicographic_score
+from planish.ui_features import compute_loupe_vdet, extract_html_structural_stats, fuse_dual_density
+
+AXES = ("density", "warmth", "expressiveness", "contrast_mood", "typographic_voice", "novelty")
+RECOMMENDED_STEPS = 6
+
+
+def get_repo_root() -> Path:
+    """Locate repository root containing `fixtures/calibration/catalog.json`."""
+    override = os.environ.get("PLANISH_HOME", "").strip()
+    if override:
+        return Path(override).resolve()
+    return Path(__file__).resolve().parents[2]
+
+
+def get_state_db_path() -> Path:
+    """Resolve SQLite state database location (`PLANISH_STATE_DIR` override)."""
+    override = os.environ.get("PLANISH_STATE_DIR", "").strip()
+    if override:
+        state_dir = Path(override).resolve()
+    else:
+        state_dir = Path.home() / ".planish"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    return state_dir / "state.db"
+
+
+def load_catalog(catalog_path: Path | None = None) -> list[dict[str, object]]:
+    """Load the craft-verified UI calibration template catalog."""
+    resolved = catalog_path or (get_repo_root() / "fixtures" / "calibration" / "catalog.json")
+    data = json.loads(resolved.read_text(encoding="utf-8"))
+    templates = data.get("templates", [])
+    if not isinstance(templates, list) or len(templates) < 2:
+        raise ValueError(f"Catalog must define at least 2 templates: {resolved}")
+    return templates
+
+
+def _style_vector(template: dict[str, object]) -> np.ndarray:
+    coords = template["style_vector"]
+    return np.array([float(coords[axis]) for axis in AXES], dtype=np.float64)
+
+
+class TasteStore:
+    """SQLite-backed per-workspace, per-context taste state for `planish`."""
+
+    def __init__(self, db_path: Path | None = None, catalog_path: Path | None = None) -> None:
+        self.db_path = db_path or get_state_db_path()
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.catalog = load_catalog(catalog_path)
+        self.catalog_by_id = {str(item["id"]): item for item in self.catalog}
+        self._init_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.db_path)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    def _init_schema(self) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS taste_profiles (
+                    workspace_id TEXT NOT NULL,
+                    context TEXT NOT NULL,
+                    latent_json TEXT NOT NULL,
+                    uncertainty_json TEXT NOT NULL,
+                    seen_pairs_json TEXT NOT NULL,
+                    step INTEGER NOT NULL DEFAULT 0,
+                    updated_at REAL NOT NULL,
+                    PRIMARY KEY (workspace_id, context)
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS taste_choices (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    workspace_id TEXT NOT NULL,
+                    context TEXT NOT NULL,
+                    pair_id TEXT NOT NULL,
+                    option_a TEXT NOT NULL,
+                    option_b TEXT NOT NULL,
+                    winner TEXT NOT NULL,
+                    note TEXT NOT NULL DEFAULT '',
+                    created_at REAL NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pending_pairs (
+                    pair_id TEXT PRIMARY KEY,
+                    workspace_id TEXT NOT NULL,
+                    context TEXT NOT NULL,
+                    option_a TEXT NOT NULL,
+                    option_b TEXT NOT NULL,
+                    axis_probe TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+                """
+            )
+
+    def _load_profile(
+        self,
+        workspace_id: str,
+        context: str,
+    ) -> tuple[np.ndarray, np.ndarray, list[str], int]:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT latent_json, uncertainty_json, seen_pairs_json, step "
+                "FROM taste_profiles WHERE workspace_id = ? AND context = ?",
+                (workspace_id, context),
+            ).fetchone()
+        if row is None:
+            latent = np.zeros(len(AXES), dtype=np.float64)
+            uncertainty = np.ones(len(AXES), dtype=np.float64)
+            return latent, uncertainty, [], 0
+        return (
+            np.array(json.loads(row["latent_json"]), dtype=np.float64),
+            np.array(json.loads(row["uncertainty_json"]), dtype=np.float64),
+            list(json.loads(row["seen_pairs_json"])),
+            int(row["step"]),
+        )
+
+    def _save_profile(
+        self,
+        workspace_id: str,
+        context: str,
+        latent: np.ndarray,
+        uncertainty: np.ndarray,
+        seen_pairs: list[str],
+        step: int,
+    ) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO taste_profiles (
+                    workspace_id, context, latent_json, uncertainty_json, seen_pairs_json, step, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(workspace_id, context) DO UPDATE SET
+                    latent_json = excluded.latent_json,
+                    uncertainty_json = excluded.uncertainty_json,
+                    seen_pairs_json = excluded.seen_pairs_json,
+                    step = excluded.step,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    workspace_id,
+                    context,
+                    json.dumps([round(float(value), 6) for value in latent]),
+                    json.dumps([round(float(value), 6) for value in uncertainty]),
+                    json.dumps(seen_pairs),
+                    int(step),
+                    time.time(),
+                ),
+            )
+
+    def _confidence(self, uncertainty: np.ndarray) -> float:
+        mean_uncertainty = float(np.mean(np.clip(uncertainty, 0.0, 1.0)))
+        return round(float(max(0.0, min(1.0, 1.0 - mean_uncertainty))), 4)
+
+    def _template_payload(self, template: dict[str, object]) -> dict[str, object]:
+        root = get_repo_root()
+        html_path = (root / "fixtures" / "calibration" / str(template["file"])).resolve()
+        return {
+            "id": template["id"],
+            "label": template["label"],
+            "description": template["description"],
+            "html_path": str(html_path),
+            "style_vector": template["style_vector"],
+            "tokens": template["tokens"],
+            "saturation_prior": float(template.get("saturation_prior", 0.2)),
+        }
+
+    def next_pair(self, workspace_id: str, context: str = "general") -> dict[str, object]:
+        """Select an unseen craft-matched A/B pair maximizing posterior uncertainty."""
+        _, uncertainty, seen_pairs, step = self._load_profile(workspace_id, context)
+        seen_set = set(seen_pairs)
+
+        best_score = -1.0
+        best_pair: tuple[dict[str, object], dict[str, object], str] | None = None
+        var_diag = uncertainty**2
+
+        for first_index in range(len(self.catalog)):
+            for second_index in range(first_index + 1, len(self.catalog)):
+                template_a = self.catalog[first_index]
+                template_b = self.catalog[second_index]
+                pair_key = f"{template_a['id']}__vs__{template_b['id']}"
+                if pair_key in seen_set:
+                    continue
+                delta = _style_vector(template_a) - _style_vector(template_b)
+                info_gain = float(np.sum((delta**2) * var_diag))
+                # Encourage probing distinct dominant axes during early steps.
+                weighted_delta = np.abs(delta) * uncertainty
+                axis_index = int(np.argmax(weighted_delta))
+                axis_bonus = 0.05 if step < len(AXES) and axis_index == (step % len(AXES)) else 0.0
+                score = info_gain + axis_bonus
+                if score > best_score:
+                    best_score = score
+                    best_pair = (template_a, template_b, AXES[axis_index])
+
+        if best_pair is None:
+            # All pairs seen: reset seen set so caller can keep refining.
+            seen_pairs = []
+            template_a, template_b = self.catalog[0], self.catalog[1]
+            axis_probe = AXES[0]
+        else:
+            template_a, template_b, axis_probe = best_pair
+
+        pair_id = f"{template_a['id']}__vs__{template_b['id']}"
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO pending_pairs (
+                    pair_id, workspace_id, context, option_a, option_b, axis_probe, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    pair_id,
+                    workspace_id,
+                    context,
+                    str(template_a["id"]),
+                    str(template_b["id"]),
+                    axis_probe,
+                    time.time(),
+                ),
+            )
+
+        return {
+            "workspace_id": workspace_id,
+            "context": context,
+            "pair_id": pair_id,
+            "step": step + 1,
+            "recommended_steps": RECOMMENDED_STEPS,
+            "axis_probe": axis_probe,
+            "confidence": self._confidence(uncertainty),
+            "option_a": self._template_payload(template_a),
+            "option_b": self._template_payload(template_b),
+        }
+
+    def record_choice(
+        self,
+        workspace_id: str,
+        pair_id: str,
+        winner: str,
+        *,
+        context: str = "general",
+        note: str = "",
+    ) -> dict[str, object]:
+        """Update workspace taste vector `z_{u,c}` and shrink uncertainty."""
+        normalized_winner = str(winner).strip().lower()
+        if normalized_winner not in ("a", "b", "tie"):
+            raise ValueError("winner must be one of: 'a', 'b', 'tie'")
+
+        with self._connect() as connection:
+            pending = connection.execute(
+                "SELECT option_a, option_b FROM pending_pairs WHERE pair_id = ?",
+                (pair_id,),
+            ).fetchone()
+        if pending is not None:
+            id_a = str(pending["option_a"])
+            id_b = str(pending["option_b"])
+        elif "__vs__" in pair_id:
+            id_a, id_b = pair_id.split("__vs__", 1)
+        else:
+            raise ValueError(f"Unknown pair_id: {pair_id}")
+
+        if id_a not in self.catalog_by_id or id_b not in self.catalog_by_id:
+            raise ValueError(f"Pair references unknown templates: {pair_id}")
+
+        vec_a = _style_vector(self.catalog_by_id[id_a])
+        vec_b = _style_vector(self.catalog_by_id[id_b])
+        delta = vec_a - vec_b
+
+        latent, uncertainty, seen_pairs, step = self._load_profile(workspace_id, context)
+        if normalized_winner == "a":
+            step_vector = delta
+            learning_rate = 0.45
+        elif normalized_winner == "b":
+            step_vector = -delta
+            learning_rate = 0.45
+        else:
+            step_vector = np.zeros_like(delta)
+            learning_rate = 0.0
+
+        # Online Bayesian-style update with gentle bounding into [-1, 1].
+        latent = np.clip(latent + learning_rate * (uncertainty**2) * step_vector, -1.0, 1.0)
+        shrink_factor = 1.0 + 0.55 * (np.abs(delta) ** 2)
+        uncertainty = np.clip(uncertainty / np.sqrt(shrink_factor), 0.12, 1.0)
+
+        canonical_key = f"{id_a}__vs__{id_b}"
+        if canonical_key not in seen_pairs:
+            seen_pairs.append(canonical_key)
+        step += 1
+
+        self._save_profile(workspace_id, context, latent, uncertainty, seen_pairs, step)
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO taste_choices (
+                    workspace_id, context, pair_id, option_a, option_b, winner, note, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (workspace_id, context, canonical_key, id_a, id_b, normalized_winner, note.strip(), time.time()),
+            )
+
+        confidence = self._confidence(uncertainty)
+        return {
+            "workspace_id": workspace_id,
+            "context": context,
+            "pair_id": canonical_key,
+            "winner": normalized_winner,
+            "step": step,
+            "recommended_steps": RECOMMENDED_STEPS,
+            "converged": step >= RECOMMENDED_STEPS or confidence >= 0.72,
+            "confidence": confidence,
+            "taste_vector": {axis: round(float(latent[i]), 4) for i, axis in enumerate(AXES)},
+            "uncertainty": {axis: round(float(uncertainty[i]), 4) for i, axis in enumerate(AXES)},
+        }
+
+    def export_brief(
+        self,
+        workspace_id: str,
+        context: str = "general",
+        dials: dict[str, float] | None = None,
+    ) -> dict[str, object]:
+        """Export concrete design tokens, low-saturation exemplars, and anti-slop rules."""
+        latent, uncertainty, _, step = self._load_profile(workspace_id, context)
+        active_dials = dict(dials or {})
+        target = latent.copy()
+        if "density" in active_dials:
+            target[0] = float(np.clip(active_dials["density"], -1.0, 1.0))
+        if "warmth" in active_dials:
+            target[1] = float(np.clip(active_dials["warmth"], -1.0, 1.0))
+        if "expressiveness" in active_dials:
+            target[2] = float(np.clip(active_dials["expressiveness"], -1.0, 1.0))
+        maya_kappa = float(np.clip(active_dials.get("maya_kappa", 0.45), 0.0, 1.0))
+        anti_slop_eta = float(np.clip(active_dials.get("anti_slop_eta", 0.80), 0.0, 1.0))
+        target[5] = (maya_kappa * 2.0) - 1.0
+
+        target_norm = np.linalg.norm(target)
+        scored_templates: list[tuple[float, dict[str, object]]] = []
+        for template in self.catalog:
+            vec = _style_vector(template)
+            vec_norm = np.linalg.norm(vec)
+            if target_norm > 1e-6 and vec_norm > 1e-6:
+                alignment = float(np.dot(target, vec) / (target_norm * vec_norm))
+            else:
+                alignment = 0.0
+            sat_prior = float(template.get("saturation_prior", 0.2))
+            combined = alignment - 0.35 * anti_slop_eta * sat_prior
+            scored_templates.append((combined, template))
+
+        scored_templates.sort(key=lambda pair: pair[0], reverse=True)
+        top_exemplars = [self._template_payload(item[1]) for item in scored_templates[:2]]
+        primary_tokens = dict(top_exemplars[0]["tokens"])
+
+        anti_slop_rules = [
+            "Avoid default Tailwind indigo/purple gradients (#6366f1, #8b5cf6, #a855f7) unless explicitly requested.",
+            "Avoid cloning a centered hero + pill badge + 3-column rounded shadow card grid across unrelated briefs.",
+            "Maintain WCAG AA contrast (>= 4.5:1 body, >= 3:1 large text) and zero element overlap or overflow.",
+            "Keep interactive controls >= 32px target height with accessible labels and aligned sibling dimensions.",
+        ]
+        if anti_slop_eta >= 0.7:
+            anti_slop_rules.append("Prefer hairline tonal shifts and spacing rhythm over drop shadows and glassmorphism.")
+
+        profile_dict = {axis: round(float(target[i]), 4) for i, axis in enumerate(AXES)}
+        prompt_summary = (
+            f"Design context: {context}. "
+            f"Reference direction: {top_exemplars[0]['label']} (secondary: {top_exemplars[1]['label']}). "
+            f"Tokens: bg={primary_tokens['bg']}, fg={primary_tokens['fg']}, "
+            f"accent={primary_tokens['accent']}, font={primary_tokens['font_display']}, "
+            f"radius={primary_tokens['radius']}. "
+            f"Constraints: {'; '.join(anti_slop_rules[:3])}"
+        )
+
+        return {
+            "workspace_id": workspace_id,
+            "context": context,
+            "step": step,
+            "confidence": self._confidence(uncertainty),
+            "taste_vector": profile_dict,
+            "dials": {
+                "maya_kappa": maya_kappa,
+                "anti_slop_eta": anti_slop_eta,
+            },
+            "tokens": primary_tokens,
+            "exemplars": top_exemplars,
+            "anti_slop_rules": anti_slop_rules,
+            "prompt_brief": prompt_summary,
+        }
+
+    def score_render(
+        self,
+        workspace_id: str,
+        html_or_url: str,
+        context: str = "general",
+        *,
+        loupe_bin: str | None = None,
+    ) -> dict[str, object]:
+        """Run `loupe` (when available) and return monotonic craft score + 3 critique channels."""
+        target = str(html_or_url).strip()
+        is_url = target.startswith(("http://", "https://"))
+        resolved_loupe = _resolve_loupe_command(loupe_bin)
+        if resolved_loupe is None:
+            return {
+                "workspace_id": workspace_id,
+                "context": context,
+                "target": target,
+                "loupe_available": False,
+                "error": "loupe binary not found. Set LOUPE_BIN or install @codepawlhq/loupe.",
+            }
+
+        flag = "--url" if is_url else "--file"
+        command = [
+            *resolved_loupe,
+            flag,
+            target,
+            "--no-crawl",
+            "--viewports",
+            "desktop",
+            "--format",
+            "json",
+        ]
+        try:
+            completed = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=45,
+            )
+        except subprocess.TimeoutExpired:
+            return {
+                "workspace_id": workspace_id,
+                "context": context,
+                "target": target,
+                "loupe_available": True,
+                "error": "loupe timed out after 45s.",
+            }
+
+        raw_stdout = completed.stdout.strip()
+        if not raw_stdout:
+            return {
+                "workspace_id": workspace_id,
+                "context": context,
+                "target": target,
+                "loupe_available": True,
+                "error": f"loupe returned empty stdout: {completed.stderr[:240]}",
+            }
+        payload = json.loads(raw_stdout)
+        craft = compute_loupe_vdet(payload)
+        v_det = float(craft["v_det"])
+
+        # Lightweight HTML structural cliché prior when scoring a local HTML file.
+        slop_prior = 0.25
+        if not is_url and Path(target).is_file():
+            stats = extract_html_structural_stats(Path(target))
+            # stats: [cards, badges, gradient, col_3_grid, centered_hero, ...]
+            struct_slop = float(np.clip(0.5 * stats[3] + 0.3 * stats[0] + 0.2 * stats[4], 0.0, 1.0))
+            surf_slop = float(np.clip(0.6 * stats[2] + 0.4 * stats[1], 0.0, 1.0))
+            slop_prior = float(fuse_dual_density(struct_slop, surf_slop, mode="weighted", weight_struct=0.65))
+
+        brief = self.export_brief(workspace_id, context)
+        u_taste = 0.5
+        u_maya = float(max(0.0, 1.0 - 0.8 * slop_prior))
+        total_score = float(monotonic_lexicographic_score(v_det, u_taste, u_maya, tau_c=0.75))
+
+        craft_repairs = [
+            f"Fix {count} `{kind}` finding(s) reported by loupe."
+            for kind, count in dict(craft["finding_counts"]).items()
+        ]
+        taste_shifts = [
+            f"Align surface tokens toward `{brief['exemplars'][0]['label']}` "
+            f"(bg {brief['tokens']['bg']}, accent {brief['tokens']['accent']})."
+        ]
+        slop_repulsions = (
+            ["High template/gradient cliché score detected; diverge from centered 3-card gradient SaaS layout."]
+            if slop_prior >= 0.55
+            else []
+        )
+
+        return {
+            "workspace_id": workspace_id,
+            "context": context,
+            "target": target,
+            "loupe_available": True,
+            "scores": {
+                "total_monotonic": round(total_score, 4),
+                "v_det_craft": round(v_det, 4),
+                "u_taste_proxy": round(u_taste, 4),
+                "u_maya_anti_slop": round(u_maya, 4),
+                "slop_density_prior": round(slop_prior, 4),
+            },
+            "craft": craft,
+            "critique": {
+                "craft_repairs": craft_repairs,
+                "taste_shifts": taste_shifts,
+                "slop_repulsions": slop_repulsions,
+            },
+        }
+
+
+def _resolve_loupe_command(explicit_bin: str | None = None) -> list[str] | None:
+    candidate = explicit_bin or os.environ.get("LOUPE_BIN", "").strip()
+    if candidate:
+        if candidate.endswith((".mjs", ".js")):
+            node_path = shutil.which("node")
+            if node_path and Path(candidate).exists():
+                return [node_path, candidate]
+        elif Path(candidate).exists():
+            return [candidate]
+    on_path = shutil.which("loupe")
+    if on_path:
+        return [on_path]
+    return None

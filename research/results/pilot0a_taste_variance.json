@@ -1,0 +1,204 @@
+{
+  "dataset": "purvanshi/TASTE",
+  "license": "CC-BY-4.0",
+  "n_ranking_rows": 14460,
+  "n_halluc_rows": 3200,
+  "n_evaluators": 10,
+  "evaluator_tracks": {
+    "eval_001": [
+      "descriptions"
+    ],
+    "eval_002": [
+      "aesthetics"
+    ],
+    "eval_003": [
+      "descriptions"
+    ],
+    "eval_004": [
+      "aesthetics"
+    ],
+    "eval_005": [
+      "aesthetics"
+    ],
+    "eval_006": [
+      "descriptions"
+    ],
+    "eval_007": [
+      "aesthetics"
+    ],
+    "eval_008": [
+      "descriptions"
+    ],
+    "eval_009": [
+      "descriptions"
+    ],
+    "eval_010": [
+      "aesthetics"
+    ]
+  },
+  "cross_track_asset_overlap": 0,
+  "unique_dimensions": [
+    "color_accuracy",
+    "color_harmony",
+    "mood_and_color_tone",
+    "preference",
+    "spatial_accuracy",
+    "typography",
+    "visual_hierarchy"
+  ],
+  "unique_tracks": [
+    "aesthetics",
+    "descriptions"
+  ],
+  "per_track_dimension": {
+    "aesthetics::color_harmony": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.29900000000000004,
+      "kendalls_w_std": 0.1977488305907269,
+      "mean_pairwise_spearman": 0.12375,
+      "pairwise_order_agreement": 0.5516666666666666,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.18479318902790948,
+      "r2_shared_mean": 0.24659438396161354,
+      "r2_non_shared_plus_noise": 0.7534056160383864
+    },
+    "aesthetics::mood_and_color_tone": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.33840000000000003,
+      "kendalls_w_std": 0.21629757280191567,
+      "mean_pairwise_spearman": 0.17299999999999996,
+      "pairwise_order_agreement": 0.57375,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.25012218032090633,
+      "r2_shared_mean": 0.27319143795917794,
+      "r2_non_shared_plus_noise": 0.726808562040822
+    },
+    "aesthetics::preference": {
+      "n_rows": 1660,
+      "n_evaluators": 5,
+      "n_prompts_used": 81,
+      "kendalls_w_mean": 0.35703703703703704,
+      "kendalls_w_std": 0.21177372296715427,
+      "mean_pairwise_spearman": 0.1962962962962963,
+      "pairwise_order_agreement": 0.589272030651341,
+      "n_comparable_pairs": 5220,
+      "r_shared_mean": 0.2801381802624547,
+      "r2_shared_mean": 0.3108183199534029,
+      "r2_non_shared_plus_noise": 0.6891816800465971
+    },
+    "aesthetics::typography": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.3166,
+      "kendalls_w_std": 0.19046374983182496,
+      "mean_pairwise_spearman": 0.14575,
+      "pairwise_order_agreement": 0.5595833333333333,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.2405908632482471,
+      "r2_shared_mean": 0.2956310985271601,
+      "r2_non_shared_plus_noise": 0.7043689014728399
+    },
+    "aesthetics::visual_hierarchy": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.3186,
+      "kendalls_w_std": 0.18009230966368334,
+      "mean_pairwise_spearman": 0.14824999999999997,
+      "pairwise_order_agreement": 0.5641666666666667,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.24465969968404888,
+      "r2_shared_mean": 0.2773571456245642,
+      "r2_non_shared_plus_noise": 0.7226428543754357
+    },
+    "descriptions::color_accuracy": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.33440000000000003,
+      "kendalls_w_std": 0.20370331366966027,
+      "mean_pairwise_spearman": 0.168,
+      "pairwise_order_agreement": 0.5720833333333334,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.26813292407208067,
+      "r2_shared_mean": 0.31028572406464106,
+      "r2_non_shared_plus_noise": 0.689714275935359
+    },
+    "descriptions::preference": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.3496,
+      "kendalls_w_std": 0.2268546671329466,
+      "mean_pairwise_spearman": 0.187,
+      "pairwise_order_agreement": 0.5816666666666667,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.27724482712430554,
+      "r2_shared_mean": 0.3023817264910117,
+      "r2_non_shared_plus_noise": 0.6976182735089883
+    },
+    "descriptions::spatial_accuracy": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.3734,
+      "kendalls_w_std": 0.22551549835876022,
+      "mean_pairwise_spearman": 0.21674999999999997,
+      "pairwise_order_agreement": 0.5908333333333333,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.3020523930904203,
+      "r2_shared_mean": 0.3199223080048255,
+      "r2_non_shared_plus_noise": 0.6800776919951745
+    },
+    "descriptions::typography": {
+      "n_rows": 1600,
+      "n_evaluators": 5,
+      "n_prompts_used": 80,
+      "kendalls_w_mean": 0.413,
+      "kendalls_w_std": 0.2053460493898044,
+      "mean_pairwise_spearman": 0.26625,
+      "pairwise_order_agreement": 0.6120833333333333,
+      "n_comparable_pairs": 4800,
+      "r_shared_mean": 0.38085733036160196,
+      "r2_shared_mean": 0.3503042597522834,
+      "r2_non_shared_plus_noise": 0.6496957402477166
+    }
+  },
+  "hallucination_agreement": {
+    "aesthetics": {
+      "n_items": 316,
+      "n_raters": 5,
+      "scale": "0=No Hallucination, 1=Minor, 2=Major",
+      "any_hallucination_rate": 0.45126582278481014,
+      "major_hallucination_rate": 0.09746835443037975,
+      "exact_3class_pairwise_agreement": 0.4908227848101266,
+      "binary_any_pairwise_agreement": 0.5645569620253165,
+      "binary_any_mean_cohens_kappa": 0.14450811428597832,
+      "ordinal_mean_pairwise_spearman": 0.19515257146155093,
+      "n_rater_pairs": 10,
+      "all_raters_unanimous_3class_rate": 0.10126582278481013
+    },
+    "descriptions": {
+      "n_items": 320,
+      "n_raters": 5,
+      "scale": "0=No Hallucination, 1=Minor, 2=Major",
+      "any_hallucination_rate": 0.456875,
+      "major_hallucination_rate": 0.11125,
+      "exact_3class_pairwise_agreement": 0.484375,
+      "binary_any_pairwise_agreement": 0.569375,
+      "binary_any_mean_cohens_kappa": 0.14406726563481853,
+      "ordinal_mean_pairwise_spearman": 0.18524035578279005,
+      "n_rater_pairs": 10,
+      "all_raters_unanimous_3class_rate": 0.115625
+    }
+  },
+  "caveats": [
+    "TASTE has 10 professional designers total partitioned across tracks (no test-retest repeats).",
+    "1 - R^2_shared combines genuine private taste with intra-rater noise."
+  ]
+}

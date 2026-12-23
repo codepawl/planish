@@ -1,0 +1,103 @@
+"""Command-line entry point for planish (`doctor`, `mcp`, `calibrate`, `score`)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from planish import __version__
+from planish.calibration import TasteStore, _resolve_loupe_command, load_catalog
+from planish.hub import resolve_checkpoint
+from planish.mcp.server import serve_stdio
+
+
+def _cmd_doctor() -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    catalog = load_catalog()
+    hub_status = resolve_checkpoint(allow_download=False)
+    loupe_cmd = _resolve_loupe_command()
+    torch_info = {"installed": False, "cuda": False, "device": "none"}
+    try:
+        import torch
+
+        torch_info = {
+            "installed": True,
+            "version": torch.__version__,
+            "cuda": bool(torch.cuda.is_available()),
+            "device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
+        }
+    except ImportError:
+        pass
+
+    report = {
+        "planish_version": __version__,
+        "python": sys.version.split()[0],
+        "calibration_templates": len(catalog),
+        "loupe_available": loupe_cmd is not None,
+        "loupe_command": loupe_cmd,
+        "torch": torch_info,
+        "huggingface": {
+            "repo_id": hub_status.repo_id,
+            "checkpoint_available": hub_status.checkpoint_available,
+            "backbones": hub_status.backbones,
+            "note": hub_status.note,
+        },
+    }
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="planish", description="Factorized craft, taste, and MAYA engine.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    subparsers.add_parser("doctor", help="Check local environment, templates, loupe, and HF status.")
+    subparsers.add_parser("mcp", help="Start the stdio JSON-RPC 2.0 MCP server.")
+
+    next_parser = subparsers.add_parser("next-pair", help="Get the next calibration A/B pair as JSON.")
+    next_parser.add_argument("--workspace", required=True)
+    next_parser.add_argument("--context", default="general")
+
+    record_parser = subparsers.add_parser("record", help="Record an A/B choice for a workspace.")
+    record_parser.add_argument("--workspace", required=True)
+    record_parser.add_argument("--context", default="general")
+    record_parser.add_argument("--pair-id", required=True)
+    record_parser.add_argument("--winner", required=True, choices=["a", "b", "tie"])
+    record_parser.add_argument("--note", default="")
+
+    brief_parser = subparsers.add_parser("brief", help="Export concrete design brief JSON for a workspace.")
+    brief_parser.add_argument("--workspace", required=True)
+    brief_parser.add_argument("--context", default="general")
+
+    score_parser = subparsers.add_parser("score", help="Score an HTML file or URL with loupe.")
+    score_parser.add_argument("target")
+    score_parser.add_argument("--workspace", required=True)
+    score_parser.add_argument("--context", default="general")
+
+    args = parser.parse_args(argv)
+    if args.command == "doctor":
+        return _cmd_doctor()
+    if args.command == "mcp":
+        serve_stdio()
+        return 0
+
+    store = TasteStore()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if args.command == "next-pair":
+        print(json.dumps(store.next_pair(args.workspace, args.context), indent=2))
+        return 0
+    if args.command == "record":
+        print(json.dumps(store.record_choice(args.workspace, args.pair_id, args.winner, context=args.context, note=args.note), indent=2))
+        return 0
+    if args.command == "brief":
+        print(json.dumps(store.export_brief(args.workspace, args.context), indent=2))
+        return 0
+    if args.command == "score":
+        print(json.dumps(store.score_render(args.workspace, args.target, args.context), indent=2))
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

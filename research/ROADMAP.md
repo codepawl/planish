@@ -1,0 +1,118 @@
+# Planish Roadmap & Architecture Specification
+
+## 1. System Scope & Seam
+
+- **v1 (Ships on RTX 3060 12 GB)**: Factorized Taste Valuation, Grounded Critique, and Inference-Time Controller over any frozen base generator (Visual/UI + Text):
+  - Diversity-seeded Best-of-N (`N = 4..8`, seeded with low-saturation exemplars from `M_canon \ M_sat`).
+  - Up to 2 bounded Grounded Critique-Refine rounds (never generic "make it prettier" prompts).
+  - Reuses `loupe` directly as the deterministic UI craft verifier (`V_det`), preference bank (`loupe taste`), and blind A/B review harness (`buildVariantReviewHtml` / `review.html`).
+- **v2 Distillation Seam (Deferred)**:
+  - **Trigger**: v1 achieves >= +8 to +10% per-user preference win-rate AND >= 1.5x Vendi diversity over consensus Best-of-N while maintaining >= 98% deterministic craft pass-rate.
+  - **Mechanism**: Distill into an open-weight generator via `OPLoRA` (AAAI 2026, locking top-k craft singular subspaces) and/or `SKOP` (`arXiv:2605.06342`, key-orthogonal inference steering).
+
+## 2. Equation Provenance Matrix
+
+Every component below separates established literature (`[Inherited]`) from unvalidated hypotheses proposed for `planish` (`[Novel Hypothesis]`). All novel pieces must beat simpler baselines in ablation before staying in the paper.
+
+### Layer 0: Multi-Granularity Perceptual Encoding
+
+- **Visual/UI Structural View `phi_struct(x)`** `[Novel Hypothesis]`: DOM bounding-box graph statistics (grid entropy, whitespace ratio, typography hierarchy, sibling alignment) + DINOv2 patch embeddings over grayscale wireframe/blurred renders. Target failure mode: whole-image embeddings miss identical SaaS template skeletons when hero images or copy change.
+- **Visual/UI Surface View `phi_surf(x)`** `[Inherited + Adaptation]`: OKLCH palette moments (lightness spread, chroma, hue concentration) + font/weight cues + SigLIP embeddings.
+- **Text View `phi_text(x)`** `[Inherited]`: Frozen LLM / sentence-encoder embeddings (`BAAI/bge-small-en-v1.5` in Pilot 0B; larger Qwen embeddings in Phase 1).
+
+### Layer 1: Shared Craft `f_craft(x, c)`
+
+`f_craft(x, c) = alpha_det * V_det(x, c) + (1 - alpha_det) * h_craft(phi(x), c)` in `[0, 1]`
+
+- **UI `V_det`** `[Inherited Tooling]`: Deterministic Chromium detectors from `loupe` (WCAG contrast, overlap, `sibling-size-mismatch`, `asymmetric-sibling-alignment`, horizontal overflow, renderability).
+- **Text Craft Anchor** `[Adaptation]`: No `loupe` equivalent exists for prose; rely on factuality, instruction compliance, and coherence checks (in `Personalized-RewardBench`, pairs are already craft-matched).
+
+### Layer 2: Context-Conditioned Hierarchical SPL Taste Encoder
+
+`z_{u,c} = z_context(c) + delta_z_cohort(e_u, c) + delta_z_user(u | D_u)`
+
+- **Hierarchical decomposition** `[Inherited]`: Follows `PAL` (`arXiv:2406.08469`) and `PALATE` (`arXiv:2608.18622`).
+- **Context term `z_context(c)`** `[Inherited Motivation]`: Grounded in `AesCanvas` / `ContextCanvas` (Aug 2026) showing aesthetic models fail contextual suitability.
+- **Swap-guided Preference Learning (SPL) mirroring** `[Inherited]`: `arXiv:2603.12595` (ICLR 2026) solves VPL posterior collapse by pairing `D_u` with swapped `D_u_swap`.
+- **Craft-filtered swap weight** `[Novel Hypothesis]`:
+  `w_i^cm = exp(-alpha_cm * |f_craft(x_i^+) - f_craft(x_i^-)|)`
+  `L_swap^cm = mean(w^cm) * (||mu(D_u) + mu(D_u_swap)||^2 + ||logvar(D_u) - logvar(D_u_swap)||^2)`
+  Inputs to `q_psi` are restricted to taste-subspace deltas `delta_g_t = g_t(x^+) - g_t(x^-)`. Risk to ablate: high `alpha_cm` could shrink effective batch size and weaken SPL anti-collapse.
+- **Orthogonality + Counterfactual Loss** `[Inherited + Novel Adaptation]`:
+  `L = L_BT_craft + L_BT_user + lam_swap * L_swap^cm + lam_orth * ||W_c^T W_t||_F^2 + lam_HSIC * HSIC(h_c, g_t) + lam_cf * L_cf`
+  Counterfactual DOM pairs: (a) craft-break / style-keep (`f_craft` drops, `g_t` invariant), (b) style-shift / craft-keep (`f_craft` invariant, `g_t` separates).
+
+### Layer 3: Dual-Manifold Temporal MAYA & User Satiation
+
+- **Theoretical origin** `[Inherited Theory]`: Berlyne (1971) inverted-U arousal, Hekkert MAYA (*Most Advanced, Yet Acceptable*), Zajonc/recommender satiation. No standard closed-form equation exists in VLM/LLM embedding space.
+- **Multiplicative 4-factor MAYA utility** `[Novel Hypothesis]`:
+  `U_MAYA(x | u, c, t) = exp(-(d_novel(x, c) - kappa_u)^2 / (2 * sigma_M^2)) * max(0, 1 - eta1 * rho_t(x)) * max(0, 1 - eta2 * rho_dot(x)) * max(0, 1 - eta3 * rho_u(x))`
+  where `rho_t(x) = max(rho_t_struct(x), rho_t_surf(x))` uses quantile-normalized vMF/kNN density over sliding-window trends and AI-slop index, `rho_dot` is positive density velocity, and `rho_u` is exponentially decayed user/session repetition memory.
+- **Additive ablation alternative** `[Baseline]`:
+  `U_MAYA_add = clip(novelty_peak - w_sat * rho_t - w_vel * rho_dot - w_user * rho_u, 0, 1)`
+- **Key risk tested in Pilot 0C**: In high-dimensional embeddings, `d_novel` can confuse garish outliers with creative originality, and multiplying three `(1 - eta * rho)_+` factors can crush ranking resolution toward 0.
+
+### Aggregator: Monotonic Lexicographic Score & Goodhart Defense
+
+`S(x | u, c, t) = [lam0 * f_c - gamma * max(0, tau_c - f_c)] + G_craft(f_c, tau_c) * [lam1 * U_taste + lam2 * U_MAYA] - beta_unc * sigma_ens(x)`
+
+where `G_craft = sigmoid((f_c - tau_c) / beta)` and `U_taste, U_MAYA in [0, 1]`.
+
+- **Monotonicity proof** `[Verified Analytically]`: Because `G_craft'(f_c) > 0` and `lam1 * U_taste + lam2 * U_MAYA >= 0`, `dS/df_c >= lam0 > 0` everywhere. This eliminates the sign-inversion bug present when negative utilities enter a multiplicative gate.
+- **SLOP calibration & LCB penalty** `[Inherited]`: `sigma_ens` is a 5-head ensemble disagreement penalty (pessimistic LCB); mixing weights and reranking temperature are calibrated on a held-out gold set via Sharpened Logarithmic Opinion Pooling (`SLOP`, `arXiv:2605.13537`, May 2026).
+- **Hard-filter ablation baseline** `[Baseline]`: Reject any candidate with `f_c < tau_c`; rank passing candidates strictly by `lam1 * U_taste + lam2 * U_MAYA`. Pilot 0C and Phase 1 check whether smooth sigmoid gating actually beats this simpler rule.
+
+### Grounded Critique-Refine & 3-Tier Elicitation
+
+1. **Craft Repair Channel**: Exact `loupe` selector/contrast/alignment/overflow diffs.
+2. **Taste Alignment Channel**: Top interpretable deltas `z_{u,c} - g_t(x)` paired with 1 to 2 low-saturation positive exemplars (`rho_t < 0.3`) from `M_canon(c)`.
+3. **Anti-Slop Repulsion Channel**: Identifies layout vs surface collision and supplies nearest `M_AI-slop` neighbor as negative contrast.
+4. **Elicitation Tiers**: (1) Cold-start interpretable axes + `kappa_u`, (2) k-shot moodboard / `loupe taste` JSONL bank, (3) active craft-matched A/B inside `loupe` `review.html` when posterior uncertainty is high.
+
+## 3. Execution Phases
+
+| Phase | Goal | Compute | Exit Gate |
+| :--- | :--- | :--- | :--- |
+| **Pilot 0** | Validate core assumptions (`TASTE` variance, text probe, UI `loupe` + dual-view slop/MAYA) | RTX 3060, < 15 min | All 3 JSON reports + honest `decisions.tsv` log; revise any falsified formula |
+| **Phase 1** | Build full UI counterfactual generator (`AesCode-358K`), timestamped `M_canon`/`M_sat` plan, full `PARA` + `PRISM` + `PRB` splits | RTX 3060 + disk staging | Clean license-separated splits + verified dataloaders |
+| **Phase 2** | Train dual-view Craft/Taste factorized heads + SPL encoder + `K=5` ensemble + SLOP calibration | RTX 3060 (prefix/feature cached) | Full ablation table vs hard-filter, linear additive, unprojected steering, raw SPL |
+| **Phase 3** | Grounded Critique-Refine eval (`DesignTaste`, `ContextCanvas`, `TASTE`, `PRB`, `PARA`) + blind McNemar human A/B (`loupe` `review.html`) | RTX 3060 + API/local generator | Paired McNemar `p < 0.05` & Vessel `R^2_shared` / `R^2_private` report |
+| **Phase 4 (v2)** | Optional `OPLoRA` / `SKOP` native generator distillation | Paid GPU only if triggered | Triggered only if v1 clears >= +8-10% win-rate and >= 1.5x Vendi diversity |
+
+## 4. Planned Ablation Table
+
+| Ablation Axis | Proposed | Simpler Alternative / Control |
+| :--- | :--- | :--- |
+| Gate form | `monotonic_lexicographic_score` | `hard_filter_score`, linear additive, buggy unclipped gate |
+| MAYA form | `maya_utility_multiplicative` | `maya_utility_additive`, novelty-only (no satiation), no MAYA |
+| Slop detector view | Dual-view `max(rho_struct, rho_surf)` | Whole-image RGB (`SigLIP`) only |
+| SPL loss | Craft-filtered `L_swap^cm` on `delta_g_t` | Raw SPL swap-mirroring, standard BT without swap |
+| Disentanglement | `W_c^T W_t` + HSIC + counterfactual DOM pairs | No orthogonality constraint |
+| Uncertainty defense | Ensemble LCB + `SLOP` calibration | Uncalibrated point estimate |
+| Elicitation / Feedback | Grounded 3-channel critique-refine | Generic "make it prettier" VLM prompt, naive trend-RAG |
+
+## 5. Pilot 0.5 Empirical Revisions (Must Apply in Phase 1)
+
+Four concrete adjustments triggered by real data in Pilot 0.5A and 0.5B:
+
+1. **Always Evaluate Personalization Against Orthogonalized Residuals & Contested Strata**: Raw `Personalized-RewardBench` accuracy hides an `85.18%` profile-blind consensus shortcut across all 3 splits (`"your interest"` ~3.2x in `rejected`, `"however"` ~2.2x in `chosen`). Projecting out `w_cons` exposed strong real personal signal (`73.18%` pooled, `p = 3.38e-22`). Similarly on `PRISM`, global consensus drops to `51.69%` on `craft_matched_contested` pairs, where adding personal signal lifts accuracy (`+2.40%`). Phase 1 must report both raw and consensus-orthogonalized / contested-stratum accuracy.
+2. **Enforce a Norm / Variance Floor on SPL Swap-Mirroring**: Adding `||z_pos + z_neg||^2` without a variance or unit-norm constraint lets the encoder collapse amplitude (`user_latent_mean_std` plunged from `0.1586` to `0.0023`). Replace unconstrained Euclidean mirroring with cosine / L2-normalized mirroring plus a variance floor, and keep `consensus_plus_prototype` (`60.16%` on `PRISM`) as a mandatory zero-parameter baseline.
+3. **Replace Naive `max(rho_struct, rho_surf)` with Calibrated Dual-View Fusion**: On real `AesCode` vs `curated_distinct`, `dual_visual` (`0.890`) beat both RGB (`0.842`) and Wireframe (`0.738`), and `dual_full` hit `0.985`. Inside `AesCode` alone (`38` gradient+card cliché vs `2` non-cliché), wireframe (`0.750`) pointed strongly right while RGB (`0.118`) dragged `max()` down to `0.237`. Also calibrate `rho_t` against a **mixed external pool** rather than inside an already-95%-slop batch (otherwise rank-normalized `rho_t` correlates near zero with cliché count).
+4. **Standardize `loupe` Flags & Separate Findings vs Warnings**: Pilot 0.5B initially merged `124` advisory `warnings` into hard penalties, artificially dragging real `AesCode-358K` pass rate down to `10%`. Separating them in `compute_loupe_vdet` (Pilot 0.5C) restored true pass rates (`57.5%` on `AesCode`, `66.7%` on `curated_distinct` where `craft_00_swiss` and `craft_03_dashboard` had real `cramped-spacing` findings). Always freeze `--wait`, `--viewports`, `--themes`.
+5. **Anchor Unit-Sphere SPL Around Prototype + Upgrade Text Backbone (Pilot 0.5C)**: Unit-sphere cosine mirroring + variance floor completely cured amplitude collapse (`std 0.0023 -> 0.122`, `offdiag_cos=0.017`), and craft-matched weighting learned a stronger taste scale (`0.237` vs `0.129`), yet the 64-dim MLP on `bge-small` (33M) still trailed `consensus_plus_prototype` (`58.7%` vs `60.2%`). In Phase 1, switch to a stronger LLM embedding and parameterize SPL as a residual over the direct prototype (`z_u = norm(mean(D_u) + g_psi(D_u))`).
+6. **Use Weighted/Geometric Dual-View Fusion (Pilot 0.5C)**: Replacing `max()` with `weighted_0.65` lifted `within_aes` from `0.263` to `0.711` (`aes_vs_cur` **`0.992`**), and `geometric_0.65` reached `0.816` (`aes_vs_cur` `0.983`). Confirm on a larger `AesCode` + `OpenDesign` slice in Phase 1.
+
+## 6. `batten` Harness Integration Contract (4-Tool MCP Interface)
+
+`planish` stays a standalone, pip-installable research/engine package (`research/planish`), while `batten` (`<batten-repo>`) hosts the user-facing multi-agent workspace. Zero PyTorch or vision weights run inside the Bun/Rust `batten` daemon; instead, a planned `templates/agents/frontend-taste.toml` agent role lazy-spawns `loupe mcp` and `planish mcp` through `batten` M3 `McpHub` and hibernates them when idle.
+
+1. `taste_next_pair(workspace_id, context)`: selects a craft-matched A/B UI pair (both passing `loupe` `V_det >= tau_c`) maximizing posterior uncertainty over `z_{u,c}` for fast 2-second visual selection in SolidJS.
+2. `taste_record_choice(workspace_id, pair_id, winner, note?)`: updates the workspace-scoped taste latent `z_{u,c}` (stored in `batten` SQLite alongside the project/context).
+3. `taste_export_brief(workspace_id, context, dials)`: converts `z_{u,c}` and user dials (density, warmth, `kappa_u`, anti-slop `eta`) into concrete OKLCH tokens, font/radius/spacing rules, 1-2 low-saturation exemplars from `M_canon`, and an explicit negative AI-slop constraint list.
+4. `taste_score_render(workspace_id, context, html_or_url)`: calls `loupe` to render and score deterministic Craft + Taste alignment + Slop density, returning structured 3-channel grounded critique patches.
+
+## 7. Pause / Reopen Criteria
+
+- **Pause / Revise Text Branch** if frozen + fine-tuned representations cannot clear length-only and consensus-only shortcuts by a statistically significant margin on `Personalized-RewardBench` and `PRISM`.
+- **Pause / Revise Dual-View Slop** if wireframe DINOv2 + DOM box-tree stats fail to separate templated SaaS clones from distinct layouts better than RGB-only embeddings on real `AesCode` / `OpenDesign` renders.
+- **Pause / Revise `U_MAYA`** if high-novelty garbage consistently outranks high-craft distinct pages or if multiplicative decay collapses variance on real archives.

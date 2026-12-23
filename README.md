@@ -1,0 +1,106 @@
+# planish
+
+Factorized **Shared Craft**, **Steerable Taste**, and **Temporal MAYA** valuation, active UI calibration, and MCP server for AI design agents.
+
+> In metalworking, *planishing* smooths and finishes a surface on the anvil without deforming the underlying structure. `planish` applies the same rule to generative AI: steer visual and stylistic taste freely while keeping deterministic craft intact.
+
+## Why `planish` Exists
+
+Standard aesthetic reward models collapse human preference into a single global scalar score. Empirical aesthetics and our own Pilot 0/0.5 experiments show why that creates generic "AI slop":
+
+1. **Human taste is mostly private, not consensus.** On real professional graphic design rankings (`purvanshi/TASTE`, 10 designers), leave-one-rater-out shared variance `R^2_shared` sits at only **`0.247` to `0.350`**. Roughly 65-75% of rating variance is individual taste plus rater noise.
+2. **Current LLM UI generators homogenize heavily and leak craft defects.** Across 40 sequential real HTML pages from `SamuelBang/AesCode-358K`, **`100%`** used Tailwind, **`95%`** used gradients and rounded cards/pills, **`90%`** used 3-column grids, **`87.5%`** used indigo/purple/violet hues, and **`42.5%`** failed deterministic `loupe` craft checks (contrast, tiny targets, unlabeled inputs).
+3. **Raw preference benchmarks hide style shortcuts.** Across all 3 splits of `Personalized-RewardBench` (2,830 pairs), a **profile-blind** linear classifier scores **`85.18%`** from lexical cues alone (`"your interest"` ~3.2x in rejected, `"however"` ~2.2x in chosen). Projecting out the consensus direction exposes genuine personal signal underneath (**`73.18%`**, `p = 3.38e-22`).
+
+## Architecture
+
+```text
+User / Agent Harness (e.g. batten, MCP client)
+  │
+  ├── 1. taste_next_pair(workspace_id, context)      # Active uncertainty A/B pick (craft-matched)
+  ├── 2. taste_record_choice(workspace_id, ...)      # Bayesian update of workspace taste vector z_{u,c}
+  ├── 3. taste_export_brief(workspace_id, dials)     # OKLCH tokens + low-sat exemplars + anti-slop list
+  └── 4. taste_score_render(workspace_id, html/url)  # Deterministic loupe V_det + 3-channel critique
+```
+
+Every scoring component in `research/ROADMAP.md` is explicitly tagged as `[Inherited]` (established literature) or `[Novel Hypothesis]` (ablation-required):
+
+- **Layer 1: Shared Craft (`f_craft`)** `[Inherited Tooling]`: deterministic Chromium detectors from [`loupe`](https://github.com/codepawl/loupe) (WCAG contrast, overlap, overflow, sibling alignment) separating hard `findings` from capped advisory `warnings`.
+- **Layer 2: Steerable Taste (`z_{u,c}`)** `[Inherited + Novel Adaptation]`: context + cohort + user preference vector (`PAL`/`PALATE`/`SPL`), regularized on the unit sphere to avoid Euclidean amplitude collapse.
+- **Layer 3: Temporal MAYA & Satiation (`U_MAYA`)** `[Novel Hypothesis]`: bounded `[0, 1]` peak around user novelty target `kappa_u`, penalized by weighted dual-view density (`phi_struct`: wireframe DINOv2 + DOM stats, `phi_surf`: SigLIP + palette moments) and user session satiation.
+- **Monotonic Lexicographic Aggregator** `[Verified Analytically]`: keeps baseline craft outside the multiplicative gate and clips secondary utilities into `[0, 1]`, guaranteeing `dS / df_craft >= lam0 > 0` everywhere (eliminating sign-inversion bugs).
+
+## Pilot 0 & Pilot 0.5 Results (Positive and Negative)
+
+Full JSON outputs live in [`research/results/`](./research/results) and the append-only decision trail lives in [`research/decisions.tsv`](./research/decisions.tsv).
+
+| Pilot | Dataset / Fixture | Key Verified Result |
+| :--- | :--- | :--- |
+| Pilot 0A | `purvanshi/TASTE` (10 pro designers, CC BY 4.0) | `R^2_shared` = `0.247` (`color_harmony`) to `0.350` (`descriptions::typography`). Craft-leaning `descriptions::typography` `W=0.413` vs `aesthetics::color_harmony` `W=0.299`. |
+| Pilot 0.5A (PRB) | `Personalized-RewardBench` (all 3 splits, 2,830 pairs) | Profile-blind consensus shortcut hits **`85.18%`** pooled (`Art` `84.5%`, `Lifestyle` `86.6%`, `Society` `83.3%`). After projecting out `w_cons`, zero-bias profile probe reaches **`73.18%`** (`p = 3.38e-22`). |
+| Pilot 0.5A/C (PRISM) | `PRISM` (`16,434` pairs, `1,388` users, `209` unseen test) | On `craft_matched_contested` pairs, global consensus drops to `51.69%`, while `consensus_plus_prototype` rises to `54.09%` (`60.16%` overall). Unit-sphere SPL cured amplitude collapse (`std 0.0023 -> 0.122`), but with `bge-small` (33M) still trails `consensus_plus_prototype` (`58.71%` vs `60.16%`, `p = 0.111`). |
+| Pilot 0C | 20 synthetic UI pages + `loupe` + DINOv2 / SigLIP | Wireframe DINOv2 slop AUROC **`1.000`** vs RGB SigLIP **`0.306`**. Raw `d_novel` favored garish outliers (`0.537` vs `0.336`); `U_MAYA` multiplicative suppressed them (`0.225` vs `0.538`). `0` monotonic inversions vs `24` buggy unclipped gate. |
+| Pilot 0.5B/C (Real UI) | `AesCode-358K` (`40` real pages) + `6` curated distinct | Tailwind `100%`, gradient `95%`, 3-col grid `90%`, indigo/purple `87.5%`. Separated `loupe` pass rate: **`57.5%`** (`23/40`) on `AesCode` vs **`66.7%`** (`4/6`) on `curated`. `weighted_0.65` dual-view fusion hits **`0.992`** (`within_aes` **`0.711`** vs `max()` `0.263`); `geometric_0.65` hits **`0.816`** `within_aes` (`n=2` non-cliché; expand in Phase 1). |
+
+## Quickstart
+
+Requires Python 3.11+. Core package, calibration catalog, and stdio MCP server depend only on `numpy` and `pillow` (zero PyTorch needed for calibration).
+
+```bash
+git clone https://github.com/codepawl/planish.git
+cd planish
+
+# Check environment, calibration catalog, loupe, and HF status
+PYTHONPATH=src uv run --no-project --with numpy --with pillow python -m planish.cli doctor
+
+# Run unit tests (scoring math, calibration store, MCP stdio round-trip)
+uv run --no-project --with pytest --with numpy --with pillow pytest tests -v
+
+# Start the stdio MCP server (for batten or any MCP client)
+PYTHONPATH=src uv run --no-project --with numpy --with pillow python mcp/server.py
+```
+
+Or install in editable mode:
+
+```bash
+pip install -e .
+planish doctor
+planish mcp
+```
+
+For GPU research and training scripts (`torch`, `transformers`, `huggingface-hub`):
+
+```bash
+pip install -e ".[ml,dev]"
+```
+
+## Hugging Face Models
+
+- Target model repo: [`codepawl/planish`](https://huggingface.co/codepawl/planish) (configured via `PLANISH_HF_REPO`).
+- **Current status (`v0.1.0`)**: Pilot 0/0.5 are complete; trained Phase 1/2 taste heads are not uploaded yet. `planish.hub.resolve_checkpoint()` checks local cache / HF Hub cleanly and falls back to the 12-template craft-verified calibration catalog + open HF backbones (`facebook/dinov2-small`, `google/siglip-base-patch16-224`, `BAAI/bge-small-en-v1.5`).
+- Model card and licensing separation: [`docs/model-card.md`](./docs/model-card.md) and [`scripts/publish_hf.py`](./scripts/publish_hf.py).
+
+## Integrations & Docs
+
+- **MCP server setup**: [`mcp/README.md`](./mcp/README.md)
+- **Locked 4-tool JSON contract**: [`docs/mcp-contract.md`](./docs/mcp-contract.md)
+- **`batten` harness integration guide (`frontend-taste.toml`)**: [`docs/batten-integration.md`](./docs/batten-integration.md)
+- **Research roadmap & equation provenance**: [`research/ROADMAP.md`](./research/ROADMAP.md)
+- **Literature index**: [`research/literature/README.md`](./research/literature/README.md)
+
+## Repository Layout
+
+```text
+planish/
+├── src/planish/           # Core Python package (scoring, variance, ui_features, calibration, hub, cli, mcp)
+├── mcp/                   # Runnable stdio MCP entry point and client setup guide
+├── fixtures/calibration/  # 12 distinct loupe-verified HTML templates + catalog.json
+├── docs/                  # MCP contract, batten integration guide, HF model card
+├── scripts/               # Fixture builder and Hugging Face upload helper
+├── tests/                 # Unit tests for scoring, calibration, and MCP stdio protocol
+└── research/              # ROADMAP.md, decisions.tsv, literature index, Pilot 0/0.5 scripts & JSONs
+```
+
+## License
+
+Code, calibration templates, and permissive documentation are MIT licensed ([`LICENSE`](./LICENSE)). Upstream research datasets keep their own licenses; see [`docs/model-card.md`](./docs/model-card.md) for commercial vs research-only boundaries.

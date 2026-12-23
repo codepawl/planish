@@ -1,0 +1,313 @@
+{
+  "version": "1.0",
+  "axes": [
+    "density",
+    "warmth",
+    "expressiveness",
+    "contrast_mood",
+    "typographic_voice",
+    "novelty"
+  ],
+  "templates": [
+    {
+      "id": "swiss_editorial",
+      "label": "Swiss Editorial",
+      "description": "Warm off-white canvas, calm serif headline, asymmetric numbered reading list.",
+      "file": "01_swiss_editorial.html",
+      "saturation_prior": 0.14,
+      "style_vector": {
+        "density": -0.55,
+        "warmth": 0.45,
+        "expressiveness": 0.15,
+        "contrast_mood": 0.65,
+        "typographic_voice": 0.85,
+        "novelty": 0.1
+      },
+      "tokens": {
+        "bg": "oklch(0.985 0.008 95)",
+        "fg": "oklch(0.19 0.006 90)",
+        "surface": "oklch(0.955 0.012 95)",
+        "accent": "oklch(0.24 0.01 90)",
+        "font_display": "Georgia, serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "2px",
+        "spacing": "generous"
+      }
+    },
+    {
+      "id": "monochrome_brutalist",
+      "label": "Monochrome Brutalist",
+      "description": "High-contrast dark carbon surface, bold neo-grotesk display, structured monospace index.",
+      "file": "02_monochrome_brutalist.html",
+      "saturation_prior": 0.24,
+      "style_vector": {
+        "density": 0.25,
+        "warmth": -0.7,
+        "expressiveness": 0.7,
+        "contrast_mood": 0.95,
+        "typographic_voice": -0.6,
+        "novelty": 0.55
+      },
+      "tokens": {
+        "bg": "oklch(0.16 0.005 260)",
+        "fg": "oklch(0.96 0.004 95)",
+        "surface": "oklch(0.22 0.006 260)",
+        "accent": "oklch(0.96 0.004 95)",
+        "font_display": "system-ui, sans-serif",
+        "font_body": "ui-monospace, monospace",
+        "radius": "0px",
+        "spacing": "tight"
+      }
+    },
+    {
+      "id": "warm_paper_docs",
+      "label": "Warm Paper Docs",
+      "description": "Left navigation sidebar, serene paper reading column, crisp dark code surface.",
+      "file": "03_warm_paper_docs.html",
+      "saturation_prior": 0.16,
+      "style_vector": {
+        "density": 0.1,
+        "warmth": 0.35,
+        "expressiveness": -0.55,
+        "contrast_mood": 0.45,
+        "typographic_voice": 0.05,
+        "novelty": -0.45
+      },
+      "tokens": {
+        "bg": "oklch(0.99 0.005 90)",
+        "fg": "oklch(0.20 0.008 260)",
+        "surface": "oklch(0.945 0.010 90)",
+        "accent": "oklch(0.22 0.012 260)",
+        "font_display": "system-ui, sans-serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "6px",
+        "spacing": "balanced"
+      }
+    },
+    {
+      "id": "compact_telemetry",
+      "label": "Compact Telemetry",
+      "description": "Cool alabaster canvas, crisp tabular KPI strip, calm teal data bars.",
+      "file": "04_compact_telemetry.html",
+      "saturation_prior": 0.22,
+      "style_vector": {
+        "density": 0.8,
+        "warmth": -0.45,
+        "expressiveness": -0.5,
+        "contrast_mood": 0.3,
+        "typographic_voice": -0.25,
+        "novelty": -0.35
+      },
+      "tokens": {
+        "bg": "oklch(0.975 0.006 240)",
+        "fg": "oklch(0.20 0.02 250)",
+        "surface": "oklch(1.0 0 0)",
+        "accent": "oklch(0.49 0.095 190)",
+        "font_display": "system-ui, sans-serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "4px",
+        "spacing": "compact"
+      }
+    },
+    {
+      "id": "split_contrast_showcase",
+      "label": "Split Contrast Showcase",
+      "description": "Fifty-fifty dark espresso and warm stone split, sculptural single geometric focal point.",
+      "file": "05_split_contrast_showcase.html",
+      "saturation_prior": 0.15,
+      "style_vector": {
+        "density": -0.85,
+        "warmth": 0.25,
+        "expressiveness": 0.6,
+        "contrast_mood": 0.85,
+        "typographic_voice": -0.1,
+        "novelty": 0.5
+      },
+      "tokens": {
+        "bg": "oklch(0.20 0.012 60)",
+        "fg": "oklch(0.97 0.008 90)",
+        "surface": "oklch(0.86 0.014 85)",
+        "accent": "oklch(0.20 0.012 60)",
+        "font_display": "system-ui, sans-serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "0px",
+        "spacing": "expansive"
+      }
+    },
+    {
+      "id": "asymmetric_monograph",
+      "label": "Asymmetric Monograph",
+      "description": "Warm sand backdrop, muted mineral color blocks, quiet gallery caption column.",
+      "file": "06_asymmetric_monograph.html",
+      "saturation_prior": 0.12,
+      "style_vector": {
+        "density": -0.6,
+        "warmth": 0.75,
+        "expressiveness": 0.5,
+        "contrast_mood": 0.15,
+        "typographic_voice": 0.75,
+        "novelty": 0.6
+      },
+      "tokens": {
+        "bg": "oklch(0.95 0.014 85)",
+        "fg": "oklch(0.22 0.015 150)",
+        "surface": "oklch(0.91 0.018 85)",
+        "accent": "oklch(0.36 0.055 215)",
+        "font_display": "Georgia, serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "0px",
+        "spacing": "generous"
+      }
+    },
+    {
+      "id": "soft_botanical",
+      "label": "Soft Botanical Studio",
+      "description": "Cream linen surface, sage accents, rounded calm forms, welcoming organic warmth.",
+      "file": "07_soft_botanical.html",
+      "saturation_prior": 0.25,
+      "style_vector": {
+        "density": -0.35,
+        "warmth": 0.85,
+        "expressiveness": 0.25,
+        "contrast_mood": -0.35,
+        "typographic_voice": 0.55,
+        "novelty": 0.15
+      },
+      "tokens": {
+        "bg": "oklch(0.96 0.018 115)",
+        "fg": "oklch(0.24 0.032 145)",
+        "surface": "oklch(0.91 0.025 125)",
+        "accent": "oklch(0.39 0.068 150)",
+        "font_display": "Georgia, serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "16px",
+        "spacing": "generous"
+      }
+    },
+    {
+      "id": "technical_blueprint",
+      "label": "Technical Blueprint",
+      "description": "Deep Prussian navy surface, crisp cyan-white monospace specs, engineering schematic energy.",
+      "file": "08_technical_blueprint.html",
+      "saturation_prior": 0.1,
+      "style_vector": {
+        "density": 0.6,
+        "warmth": -0.9,
+        "expressiveness": 0.2,
+        "contrast_mood": 0.55,
+        "typographic_voice": -0.85,
+        "novelty": 0.65
+      },
+      "tokens": {
+        "bg": "oklch(0.22 0.048 250)",
+        "fg": "oklch(0.95 0.015 230)",
+        "surface": "oklch(0.28 0.055 250)",
+        "accent": "oklch(0.84 0.08 215)",
+        "font_display": "ui-monospace, monospace",
+        "font_body": "ui-monospace, monospace",
+        "radius": "2px",
+        "spacing": "compact"
+      }
+    },
+    {
+      "id": "swiss_poster_minimal",
+      "label": "Swiss Poster Minimal",
+      "description": "Stark white ground, International Typographic red accent block, ultra-clean breathing room.",
+      "file": "09_swiss_poster_minimal.html",
+      "saturation_prior": 0.13,
+      "style_vector": {
+        "density": -0.9,
+        "warmth": 0.1,
+        "expressiveness": 0.85,
+        "contrast_mood": 0.8,
+        "typographic_voice": -0.45,
+        "novelty": 0.45
+      },
+      "tokens": {
+        "bg": "oklch(1.0 0 0)",
+        "fg": "oklch(0.14 0.005 260)",
+        "surface": "oklch(0.54 0.21 27)",
+        "accent": "oklch(0.54 0.21 27)",
+        "font_display": "system-ui, sans-serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "0px",
+        "spacing": "expansive"
+      }
+    },
+    {
+      "id": "high_density_ledger",
+      "label": "High-Density Ledger",
+      "description": "Neutral light gray workspace, ultra-crisp financial rows, zero fluff or oversized marketing copy.",
+      "file": "10_high_density_ledger.html",
+      "saturation_prior": 0.18,
+      "style_vector": {
+        "density": 0.95,
+        "warmth": -0.15,
+        "expressiveness": -0.8,
+        "contrast_mood": 0.35,
+        "typographic_voice": -0.35,
+        "novelty": -0.55
+      },
+      "tokens": {
+        "bg": "oklch(0.96 0.003 90)",
+        "fg": "oklch(0.18 0.005 90)",
+        "surface": "oklch(1.0 0 0)",
+        "accent": "oklch(0.28 0.02 250)",
+        "font_display": "system-ui, sans-serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "2px",
+        "spacing": "compact"
+      }
+    },
+    {
+      "id": "warm_editorial_journal",
+      "label": "Warm Editorial Journal",
+      "description": "Soft terracotta and amber warmth, intimate centered literary essay measure.",
+      "file": "11_warm_editorial_journal.html",
+      "saturation_prior": 0.14,
+      "style_vector": {
+        "density": -0.45,
+        "warmth": 0.95,
+        "expressiveness": 0.3,
+        "contrast_mood": -0.1,
+        "typographic_voice": 0.95,
+        "novelty": 0.25
+      },
+      "tokens": {
+        "bg": "oklch(0.96 0.022 70)",
+        "fg": "oklch(0.24 0.028 45)",
+        "surface": "oklch(0.91 0.032 65)",
+        "accent": "oklch(0.45 0.11 40)",
+        "font_display": "Georgia, serif",
+        "font_body": "Georgia, serif",
+        "radius": "8px",
+        "spacing": "generous"
+      }
+    },
+    {
+      "id": "kinetic_typographic_dark",
+      "label": "Kinetic Typographic Dark",
+      "description": "Deep forest-black ground, crisp acid-lime highlight pills, energetic studio showcase.",
+      "file": "12_kinetic_typographic_dark.html",
+      "saturation_prior": 0.11,
+      "style_vector": {
+        "density": 0.05,
+        "warmth": -0.35,
+        "expressiveness": 0.95,
+        "contrast_mood": 0.9,
+        "typographic_voice": -0.75,
+        "novelty": 0.92
+      },
+      "tokens": {
+        "bg": "oklch(0.16 0.015 150)",
+        "fg": "oklch(0.96 0.01 120)",
+        "surface": "oklch(0.23 0.02 150)",
+        "accent": "oklch(0.86 0.19 125)",
+        "font_display": "system-ui, sans-serif",
+        "font_body": "system-ui, sans-serif",
+        "radius": "12px",
+        "spacing": "balanced"
+      }
+    }
+  ]
+}
