@@ -13,7 +13,7 @@ tags:
 
 This repository will host trained valuation heads and calibration artifacts for **`planish`**: factorized **Shared Craft**, **Steerable Taste**, and **Temporal MAYA** scoring for Visual/UI and Text generation.
 
-> **Status (`v0.1.0`, Phase 2A staged)**: `planish_ui_permissive.safetensors` (`3.80 MB`, `K=5` `PlanishUIEnsemble`, 100% Apache-2.0/MIT) is trained and dry-run verified locally (`Craft AUROC 0.894`, `CB Taste drift 0.057` vs `0.464` ablation `p=6.98e-10`, `Disentanglement Ratio 9.28` vs `1.61`, `Slop within_aes AUROC 0.964` vs RGB-only `0.905`, `0.031 ms/page` on RTX 3060). Held pending owner sign-off and larger `style-shift` yield (`32/150` valid in Phase 2A).
+> **Status (`v0.1.0`, Phase 2A v2 staged)**: `planish_ui_permissive.safetensors` (`3.80 MB`, `K=5` `PlanishUIEnsemble`, Apache-2.0/MIT compatible) is trained and dry-run verified locally on `429/432` rendered pages (`145/150` CB and `150/150` SS valid counterfactuals, strict parent-grouped test `CB=33`, `SS=34`). Held-out metrics: **Craft AUROC `0.982`** (MAE `0.081`), **CB Taste drift `0.045`** vs `0.336` ablation (`p=8.64e-8`), **SS Craft diff `0.041`** vs `0.049` (`p=0.009`), **Disentanglement Ratio `12.74`** vs `3.55`, **Slop `within_aes` AUROC `0.964`** vs RGB-only `0.905`, uncertainty `aes 0.0093` vs `cal 0.0032`, **`0.022 ms/page`** on RTX 3060. Upload to HF Hub awaits owner sign-off.
 
 ## Intended Checkpoints
 

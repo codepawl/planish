@@ -120,14 +120,58 @@ def _inject_craft_break(html_text: str, kind: int) -> str:
 
 
 STYLE_THEMES = [
-    ("carbon_mono", "#111214", "#f5f5f2", "#1c1e22", "#f5f5f2", "#111214", "ui-monospace, SFMono-Regular, Menlo, monospace", "0px"),
-    ("warm_serif", "#fbf6ee", "#231811", "#f1e5d4", "#7c2d12", "#fbf6ee", "Georgia, 'Times New Roman', serif", "14px"),
-    ("navy_blueprint", "#0f223d", "#edf4fc", "#183358", "#bae6fd", "#0f223d", "ui-monospace, SFMono-Regular, Menlo, monospace", "2px"),
-    ("sage_editorial", "#f1f5ec", "#1c2e22", "#e2ebd9", "#244c33", "#f6f8f2", "Georgia, serif", "10px"),
+    (
+        "carbon_mono",
+        "#111214",
+        "#f5f5f2",
+        "#1d2026",
+        "#3a404c",
+        "#f5f5f2",
+        "#111214",
+        "#93c5fd",
+        "ui-monospace, SFMono-Regular, Menlo, monospace",
+        "0px",
+    ),
+    (
+        "warm_serif",
+        "#fbf6ee",
+        "#231811",
+        "#f1e5d4",
+        "#c9b399",
+        "#7c2d12",
+        "#fbf6ee",
+        "#7c2d12",
+        "Georgia, 'Times New Roman', serif",
+        "12px",
+    ),
+    (
+        "navy_blueprint",
+        "#0f223d",
+        "#edf4fc",
+        "#183358",
+        "#355a8a",
+        "#bae6fd",
+        "#0f223d",
+        "#bae6fd",
+        "ui-monospace, SFMono-Regular, Menlo, monospace",
+        "2px",
+    ),
+    (
+        "sage_editorial",
+        "#f1f5ec",
+        "#1c2e22",
+        "#e2ebd9",
+        "#a8bfa1",
+        "#244c33",
+        "#f6f8f2",
+        "#1f452d",
+        "Georgia, serif",
+        "10px",
+    ),
 ]
 
 
-def _pick_themes_for_parent(parent_index: int, is_dark_parent: bool) -> list[tuple[str, str, str, str, str, str, str, str]]:
+def _pick_themes_for_parent(parent_index: int, is_dark_parent: bool) -> list[tuple[str, ...]]:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
     if is_dark_parent:
         ordered = [STYLE_THEMES[1], STYLE_THEMES[3], STYLE_THEMES[2], STYLE_THEMES[0]]
     else:
@@ -137,39 +181,73 @@ def _pick_themes_for_parent(parent_index: int, is_dark_parent: bool) -> list[tup
 
 
 def _inject_style_shift(html_text: str, theme: tuple[str, ...]) -> str:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
-    _, bg, fg, surface, accent, accent_fg, font_stack, radius = theme
-    # Enforce WCAG-AAA contrast across all text/surface/control elements without breaking layout sizes.
+    _, bg, fg, surface, border, accent, accent_fg, link_fg, font_stack, radius = theme
+    # Enforce WCAG-AAA contrast without creating zero-padding opaque boxes or turning border-transparent visible.
     patch = f"""<style id="planish-ss">
       html, body {{
-        background: {bg} !important;
+        background-color: {bg} !important;
         background-image: none !important;
         color: {fg} !important;
         font-family: {font_stack} !important;
       }}
-      main, header, footer, nav, section, article, aside, table, thead, tbody, tr, td, th,
-      .card, .cell, .row, .tile, .box, .sheet, .entry, .kpi, .panel, .hero, .plate, blockquote, pre {{
-        background-color: {surface} !important;
+      body *:not(svg):not(svg *):not(img):not(canvas):not(video):not(iframe) {{
+        background-color: transparent !important;
         background-image: none !important;
         color: {fg} !important;
-        border-radius: {radius} !important;
+        -webkit-text-fill-color: {fg} !important;
+        -webkit-background-clip: border-box !important;
+        background-clip: border-box !important;
         box-shadow: none !important;
       }}
-      h1, h2, h3, h4, h5, p, span, li, label, small, strong, em, code, div {{
-        color: {fg} !important;
+      body *:not(svg):not(svg *):not(i):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fad):not([class*="fa-"]):not(.material-icons):not([class*="lucide"]) {{
         font-family: {font_stack} !important;
-        -webkit-text-fill-color: {fg} !important;
       }}
-      a, button, input, select, textarea, .btn, .cta, .btn-primary, .btn-secondary, .nav-cta, .state, .window {{
+      header, nav, footer {{
+        background-color: {surface} !important;
+      }}
+      :is([class*="bg-white"], [class*="bg-gray-"], [class*="bg-slate-"], [class*="bg-zinc-"], [class*="bg-neutral-"], [class*="bg-stone-"], [class*="bg-indigo-"], [class*="bg-purple-"], [class*="bg-blue-"], [class*="bg-night"]):is([class*="p-4"], [class*="p-5"], [class*="p-6"], [class*="p-8"], [class*="px-6"][class*="py-"], [class*="px-4"][class*="py-"]):not(button):not(a):not([role="button"]):not(input):not(select):not(textarea),
+      .card, .cell, .tile, .box, .sheet, .entry, .kpi, .panel, .plate, blockquote, pre, table {{
+        background-color: {surface} !important;
+        border-radius: {radius} !important;
+      }}
+      [class*="border-gray"], [class*="border-slate"], [class*="border-zinc"], [class*="border-neutral"],
+      [class*="border-white"], [class*="border-black"], [class*="border-indigo"], [class*="border-purple"],
+      [class*="border-blue"], .card, .panel, .tile, .box, .sheet, .kpi, table, td, th {{
+        border-color: {border} !important;
+      }}
+      html body a {{
+        background-color: transparent !important;
+        color: {link_fg} !important;
+        -webkit-text-fill-color: {link_fg} !important;
+      }}
+      html body :is(.btn, .cta, .btn-primary, .btn-secondary, .nav-cta),
+      html body button[class*="bg-"]:is([class*="px-"], [class*="py-"], [class*="p-"]),
+      html body a[class*="bg-"]:is([class*="px-"], [class*="py-"], [class*="p-"]),
+      html body [role="button"][class*="bg-"]:is([class*="px-"], [class*="py-"], [class*="p-"]) {{
         background-color: {accent} !important;
-        background-image: none !important;
         color: {accent_fg} !important;
         -webkit-text-fill-color: {accent_fg} !important;
-        border-radius: {radius} !important;
         border-color: {accent} !important;
+        border-radius: {radius} !important;
       }}
-      .track, .bg-gray-200, .bg-slate-200 {{ background-color: {bg} !important; }}
-      .fill {{ background-color: {accent} !important; }}
-      .dial {{ background-color: {accent} !important; color: {accent_fg} !important; -webkit-text-fill-color: {accent_fg} !important; }}
+      html body :is(.btn, .cta, .btn-primary, .btn-secondary, .nav-cta) *,
+      html body button[class*="bg-"]:is([class*="px-"], [class*="py-"], [class*="p-"]) *,
+      html body a[class*="bg-"]:is([class*="px-"], [class*="py-"], [class*="p-"]) *,
+      html body [role="button"][class*="bg-"]:is([class*="px-"], [class*="py-"], [class*="p-"]) * {{
+        color: {accent_fg} !important;
+        -webkit-text-fill-color: {accent_fg} !important;
+      }}
+      html body input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+      html body select,
+      html body textarea {{
+        background-color: {surface} !important;
+        color: {fg} !important;
+        -webkit-text-fill-color: {fg} !important;
+        border-color: {border} !important;
+        border-radius: {radius} !important;
+      }}
+      html body .track {{ background-color: {bg} !important; }}
+      html body .fill, html body .dial {{ background-color: {accent} !important; color: {accent_fg} !important; -webkit-text-fill-color: {accent_fg} !important; }}
     </style>"""
     if "</head>" in html_text:
         return html_text.replace("</head>", patch + "\n</head>", 1)
@@ -595,7 +673,7 @@ def main() -> None:
     )
 
     # 4. Cache or compute CUDA dual-view embeddings.
-    cache_key = f"{len(kept_records)}:{len(valid_cb)}:{len(valid_ss)}"
+    cache_key = f"v2:{len(kept_records)}:{len(valid_cb)}:{len(valid_ss)}"
     if CACHE_EMBS.exists():
         cached = np.load(CACHE_EMBS)
         if str(cached.get("key", "")) == cache_key:
@@ -683,6 +761,8 @@ def main() -> None:
 
     sweep_grid = [
         (0.0, 0.0, 0.5, 1.0),
+        (0.0, 0.0, 0.5, 2.0),
+        (0.0, 0.0, 1.0, 2.0),
         (0.25, 0.0, 1.0, 1.0),
         (0.25, 0.05, 1.0, 1.0),
         (0.25, 0.05, 1.5, 1.0),

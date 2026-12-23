@@ -118,15 +118,18 @@ Four concrete adjustments triggered by real data in Pilot 0.5A and 0.5B:
 
 ## 8. Phase 2A Findings (Scaled Counterfactuals + Supervised Slop Head)
 
-- `429/432` rendered cleanly (`75` clean parents, `145` valid `craft-break`, `32` valid `style-shift`, strict parent-grouped `60/20/20` split: `CB_test=33`, `SS_test=9`).
-- **Validation sweep rejected abstract `orth`/`hsic` penalties**: direct counterfactual invariance (`orth=0, hsic=0, cb_inv=0.5, ss_craft=1.0`) achieved validation ratio **`4.662`** (vs `3.949 - 4.232` with `orth`/`hsic > 0`).
-- **Held-out test (`K=5` `PlanishUIEnsemble`, `3.80 MB` `.safetensors`, `0.031 ms/page` GPU)**:
-  - Craft AUROC: **`0.894`** (MAE `0.125`), CB Craft diff **`0.770`**.
-  - CB Taste drift: **`0.057`** vs `0.464` ablation (**`8.1x` lower, Wilcoxon `p = 6.98e-10`**).
-  - SS Taste dist: **`0.994`** vs `0.828` ablation.
-  - Disentanglement Ratio: **`9.28`** vs `1.61` ablation.
-  - Supervised Dual-View Slop Head: **`0.964`** `within_aes` (vs RGB-only SigLIP **`0.905`**), **`0.976`** all, **`0.980`** `aes_vs_clean`.
-- **Open caveats before HF upload**: `style-shift` yield was `32/150` (CSS theme patch still tripped `loupe` contrast checks on Tailwind edge elements), `ss_craft_diff=0.150` (`0.147` ablation), and ensemble uncertainty spread flattened (`aes 0.0105` vs `cal 0.0115`).
+- **v1 baseline (`p2_ss` initial CSS patch)**: `429/432` rendered (`75` clean parents, `145` valid CB, `32/150` valid SS, `CB_test=33`, `SS_test=9`). Val sweep picked direct CF (`orth=0, hsic=0, cb_inv=0.5, ss_craft=1.0`). Test: Craft AUROC `0.894` (MAE `0.125`), CB Taste drift `0.057` vs `0.464` (`p=6.98e-10`), SS Craft diff `0.150`, Disentanglement Ratio `9.28` vs `1.61`, Slop `within_aes` `0.964` vs RGB-only `0.905`, `0.031 ms/page`. Root cause of `118/150` SS failures: `contrast-check` (584 hits from surviving Tailwind backgrounds under forced `fg`) and `cramped-spacing` (563 hits from opaque accent/surface rules on zero-padding links and wrappers).
+- **v2 fixed CSS injector (`planish-ss` v2)**: Neutralized non-SVG/non-media backgrounds, exempted icon fonts (`fa-*`, `material-icons`, `lucide`) from `font-family` overrides, restricted `{surface}` to padded containers (`:not(button):not(a)`), kept bare `a` links transparent, and raised CTA selector specificity (`html body button[class*="bg-"]:is(...)`) above Tailwind card rules (`+contrast-check=0`, `+cramped-spacing=0` on 10/10 smoke test).
+- **v2 full Phase 2A run (`429/432` rendered, `err=0`, `blank=3`, `145/150` CB, `150/150` SS valid, `CB_test=33`, `SS_test=34`)**:
+  - Validation sweep rejected abstract `orth`/`hsic` penalties again: winning config `orth=0.0, hsic=0.0, cb_inv=1.0, ss_craft=2.0` (val `ratio=9.460`, `c_auroc=0.927`, `ss_c=0.0415`).
+  - **Craft AUROC**: **`0.982`** (MAE `0.081`) vs ablation `0.978` (MAE `0.083`).
+  - **CB Taste drift**: **`0.045`** vs `0.336` ablation (**`7.4x` lower, Wilcoxon `p = 8.64e-8`**).
+  - **SS Craft diff**: **`0.041`** vs `0.049` ablation (Wilcoxon **`p = 0.009`**).
+  - **SS Taste dist**: **`1.217`** vs `1.371` ablation (`p = 0.532`, n.s., because clean theme flips already separate strongly in SigLIP/palette space).
+  - **Disentanglement Ratio**: **`12.74`** vs `3.55` ablation (**`3.59x`**).
+  - **Supervised Dual-View Slop Head**: **`0.964`** `within_aes` (vs RGB-only SigLIP **`0.905`**), **`0.976`** all, **`0.980`** `aes_vs_clean` (note: unsupervised `knn_weighted_080` reached `0.990` on this `aes_vs_clean` test split).
+  - **Epistemic uncertainty**: `aes 0.0093` vs `cal 0.0032` (`2.96x`).
+  - **GPU latency**: **`0.022 ms/page`** (`3.80 MB` `.safetensors`, dry-run verified, HF upload awaits owner approval).
 
 ## 9. Pause / Reopen Criteria
 
