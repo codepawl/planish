@@ -11,6 +11,11 @@ from pathlib import Path
 from planish import __version__
 from planish.anti_slop import audit_text_slop, audit_ui_slop
 from planish.calibration import TasteStore, _resolve_loupe_command, load_catalog
+from planish.color_fidelity import (
+    compute_effect_motion_parity,
+    compute_palette_delta_e,
+    extract_dominant_palette_from_png,
+)
 from planish.hub import resolve_checkpoint
 from planish.mcp.server import serve_stdio
 
@@ -82,6 +87,21 @@ def main(argv: list[str] | None = None) -> int:
     slop_parser.add_argument("path_or_text")
     slop_parser.add_argument("--mode", choices=["ui", "text"], default="ui")
     slop_parser.add_argument("--max-words", type=int, default=380)
+    slop_parser.add_argument(
+        "--allow-reference-effects",
+        action="store_true",
+        help="Skip indigo/gradient/shadow penalties when the reference design uses those primitives.",
+    )
+
+    color_parser = subparsers.add_parser(
+        "audit-color",
+        help="Measure area-weighted CIEDE2000 palette gap and optional CDP effect/motion parity.",
+    )
+    color_parser.add_argument("ref_png")
+    color_parser.add_argument("cand_png")
+    color_parser.add_argument("--max-colors", type=int, default=6)
+    color_parser.add_argument("--ref-bp", default=None)
+    color_parser.add_argument("--cand-bp", default=None)
 
     diff_parser = subparsers.add_parser(
         "critique-diff",
@@ -111,9 +131,28 @@ def main(argv: list[str] | None = None) -> int:
         audit_payload = (
             audit_text_slop(raw_content)
             if args.mode == "text"
-            else audit_ui_slop(raw_content, max_words=args.max_words)
+            else audit_ui_slop(
+                raw_content,
+                max_words=args.max_words,
+                allow_reference_effects=bool(args.allow_reference_effects),
+            )
         )
         print(json.dumps(audit_payload, indent=2))
+        return 0
+    if args.command == "audit-color":
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        ref_swatches = extract_dominant_palette_from_png(Path(args.ref_png), max_colors=args.max_colors)
+        cand_swatches = extract_dominant_palette_from_png(Path(args.cand_png), max_colors=args.max_colors)
+        report: dict[str, object] = {
+            "palette_de2000": compute_palette_delta_e(ref_swatches, cand_swatches),
+            "ref_swatches": ref_swatches,
+            "cand_swatches": cand_swatches,
+        }
+        if args.ref_bp and args.cand_bp:
+            ref_blueprint = json.loads(Path(args.ref_bp).read_text(encoding="utf-8"))
+            cand_blueprint = json.loads(Path(args.cand_bp).read_text(encoding="utf-8"))
+            report["effect_motion_parity"] = compute_effect_motion_parity(ref_blueprint, cand_blueprint)
+        print(json.dumps(report, indent=2))
         return 0
 
     store = TasteStore()

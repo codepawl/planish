@@ -69,6 +69,35 @@ def test_audit_ui_slop_catches_eyebrows_pills_pulse_and_verbosity() -> None:
     assert list(clean_audit["repairs"]) == []
 
 
+def test_audit_ui_slop_allow_reference_effects() -> None:
+    ref_style_html = """<!DOCTYPE html>
+    <html><head><style>
+      .hero { background: linear-gradient(120deg, #6366f1, #0d1738); }
+      .card { box-shadow: 0 1px 2px black; box-shadow: 0 2px 4px black; box-shadow: 0 4px 8px black; box-shadow: 0 8px 16px black; }
+    </style></head><body>
+      <main>
+        <h1>Developer payments infrastructure.</h1>
+        <p>Meridian Pay handles cards, billing, and payouts with clear API logs.</p>
+      </main>
+    </body></html>"""
+    strict_result = audit_ui_slop(ref_style_html, max_words=240)
+    assert float(strict_result["ui_slop_penalty"]) > 0.30
+
+    allowed_result = audit_ui_slop(ref_style_html, max_words=240, allow_reference_effects=True)
+    assert float(allowed_result["ui_slop_penalty"]) == 0.0
+    assert list(allowed_result["repairs"]) == []
+    assert int(dict(allowed_result["counts"])["indigo_purple_hits"]) >= 1
+    assert int(dict(allowed_result["counts"])["has_gradient"]) == 1
+
+    eyebrow_plus_ref = ref_style_html.replace(
+        "<h1>",
+        '<span class="eyebrow">BETA</span><h1>Seamlessly elevate ',
+    )
+    flagged_result = audit_ui_slop(eyebrow_plus_ref, max_words=240, allow_reference_effects=True)
+    assert float(flagged_result["ui_slop_penalty"]) > 0.15
+    assert int(dict(flagged_result["counts"])["eyebrow_count"]) >= 1
+
+
 def test_export_brief_includes_anti_slop_copy_and_eyebrow_rules(tmp_path: Path) -> None:
     store = TasteStore(db_path=tmp_path / "state.db")
     brief = store.export_brief("ws_anti_slop", context="dark_product", dials={"anti_slop_eta": 0.8})

@@ -50,6 +50,7 @@ Full JSON outputs live in [`research/results/`](./research/results) and the appe
 | Phase 2E (Block-Split Ablation) | Frozen `[:20]` pluralistic + trainable `[20:32]` `CB/SS` in one shared 32-d `L2` sphere | Isolated `[:20]` slice kept **`58.26%` `proto` / `57.66%` `bt_probe`**, while full `[:32]` dropped to `56.56%` / `56.26%` and `dis=5.02` (`cb=0.127`). Confirmed the Pareto floor of one shared 32-d `L2` sphere and motivated shipping two dedicated checkpoints. |
 | Phase 4C (DOM + Anti-Slop) | 4 live `M_canon` rebuilds (`gemini-4-helium`, Google Fonts unlocked, DOM CSS + `anti_slop.py`) | vs blind `N=4`: `loupe` pass **`0.50 -> 0.75`**, `V_det` **`0.761 -> 0.914`**, findings **`3.50 -> 1.00`**, `ui_slop` **`1.000 -> 0.000`**, eyebrows **`2.25 -> 0.00`**, chips **`10.00 -> 0.00`**, words **`396 -> 152`**, raw `SigLIP+DINOv2` **`0.640 -> 0.659`**. Honest blind human vote tied (`2W-2L`, `p=1.0`; `8/8` Left across 4B+4C). |
 | Phase 5A + 5C (`v0.3.0` Visual-Diff + Craft-Repair) | Closed 2-step loop: `vlm_ref_visual` followed by up to 2 surgical `loupe` craft-repair passes | `vlm_ref_visual` jumped raw `SigLIP+DINOv2` **`0.659 -> 0.819`** (`teenage_engineering +0.314`, `rauno +0.250`, `palette_l1 0.119 -> 0.087`). Craft-repair closed `rauno` (`6 -> 0` findings, `V_det 0.560 -> 0.961`) and `stripe` (`3 -> 0`, `0.787 -> 1.000`): final **`4/4` pass (`100%`), `0.00` findings, `V_det 0.990`, `raw_avg 0.817`, `ui_slop 0.025`, `138.8` words**. |
+| Phase 6A + 6B (`v0.4.0` CDP Blueprint + CIEDE2000 + Motion Parity) | Live CDP extraction (`extract_cdp_blueprint.mjs`, wide-gamut OKLCH/display-p3, section bands, CSS effects, hover diffs, transitions, keyframes) + `Delta-E2000` / `effect_motion_parity` loop vs Phase 5C | `palette_l1` **`0.0878 -> 0.0223` (`-74.6%`)**, `recall Delta-E2000` **`4.72 -> 2.29` (`-51.5%`)**, `symmetric Delta-E2000` **`3.51 -> 2.04`**, `effect_motion_parity` **`0.576 -> 0.963`**, **`4/4` `100%` `loupe` pass / `0.00` findings**. `raw_avg` `0.817 -> 0.755` (`teenage_engineering` `0.848 -> 0.599` from original layout while keeping `Delta-E2000=0.98`, `parity=0.98`). Blind single-rater vote: **`3W-1L`** (won `linear`, `teenage_engineering`, `stripe`, lost `rauno`; note `12/12` Left bias across 4B/4C/6AB). |
 
 ## Quickstart
 
@@ -68,9 +69,13 @@ uv run --no-project --with pytest --with numpy --with pillow pytest tests -v
 # Start the stdio MCP server (for batten or any MCP client)
 PYTHONPATH=src uv run --no-project --with numpy --with pillow python mcp/server.py
 
-# Audit HTML UI or plain LLM text for slop (v0.3.0)
+# Audit HTML UI or plain LLM text for slop (v0.3.0+; --allow-reference-effects in v0.4.0)
 planish audit-slop path/to/page.html --mode ui --max-words 320
+planish audit-slop path/to/page.html --allow-reference-effects
 planish audit-slop "Seamlessly elevate your workflow." --mode text
+
+# Measure area-weighted CIEDE2000 color gap and optional CDP effect/motion parity (v0.4.0)
+planish audit-color ref.png draft.png --ref-bp ref_bp.json --cand-bp cand_bp.json
 
 # Render via loupe and emit a visual-diff + craft-repair packet (v0.3.0)
 planish critique-diff path/to/page.html --workspace demo --ref-png ref.png --save-proof-dir out/proof

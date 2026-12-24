@@ -132,3 +132,32 @@ def test_effect_motion_parity_rich_and_minimal() -> None:
     }
     flat_check = compute_effect_motion_parity(flat_ref, bloated_cand)
     assert float(flat_check["effects_parity"]) == 0.8
+
+
+def test_cli_audit_color_and_allow_reference_effects(tmp_path: Path, capsys) -> None:
+    import json
+
+    from planish.cli import main as cli_main
+
+    ref_path = tmp_path / "ref.png"
+    cand_path = tmp_path / "cand.png"
+    Image.new("RGB", (64, 64), (237, 237, 237)).save(ref_path)
+    Image.new("RGB", (64, 64), (235, 235, 235)).save(cand_path)
+
+    exit_code = cli_main(["audit-color", str(ref_path), str(cand_path)])
+    assert exit_code == 0
+    color_payload = json.loads(capsys.readouterr().out)
+    assert float(color_payload["palette_de2000"]["symmetric_de2000"]) < 2.0
+
+    html_path = tmp_path / "stripe_like.html"
+    html_path.write_text(
+        """<!DOCTYPE html><html><head><style>
+        .hero { background: linear-gradient(90deg, #6366f1, #0d1738); }
+        .card { box-shadow: 0 1px 2px black; box-shadow: 0 2px 4px black; box-shadow: 0 4px 8px black; box-shadow: 0 8px 16px black; }
+        </style></head><body><h1>Payments infrastructure.</h1><p>Direct docs and reliable APIs.</p></body></html>""",
+        encoding="utf-8",
+    )
+    slop_exit = cli_main(["audit-slop", str(html_path), "--allow-reference-effects"])
+    assert slop_exit == 0
+    slop_payload = json.loads(capsys.readouterr().out)
+    assert float(slop_payload["ui_slop_penalty"]) == 0.0

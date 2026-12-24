@@ -163,6 +163,7 @@ def audit_ui_slop(
     max_words: int = 380,
     max_eyebrows: int = 0,
     max_chips: int = 1,
+    allow_reference_effects: bool = False,
 ) -> dict[str, object]:
     """Audit single-file HTML for decorative UI micro-slop and copy verbosity."""
     visible_text = _strip_markup_to_visible_text(html_text)
@@ -190,10 +191,13 @@ def audit_ui_slop(
         + (0.14 if pulse_dot_count > 0 else 0.0)
         + 0.35 * min(word_overage_ratio, 1.0)
         + 0.25 * float(text_audit["text_slop_score"])
-        + (0.18 if indigo_purple_hits > 0 else 0.0)
-        + (0.10 if has_gradient else 0.0)
-        + (0.10 if box_shadow_count >= 4 else 0.0)
     )
+    if not allow_reference_effects:
+        penalty += (
+            (0.18 if indigo_purple_hits > 0 else 0.0)
+            + (0.10 if has_gradient else 0.0)
+            + (0.10 if box_shadow_count >= 4 else 0.0)
+        )
     ui_slop_penalty = round(float(min(1.0, max(0.0, penalty))), 4)
 
     repairs: list[str] = []
@@ -205,9 +209,9 @@ def audit_ui_slop(
         repairs.append("Remove pulsing or blinking status dot animations.")
     if word_count > max_words:
         repairs.append(f"Cut visible copy from {word_count} words down to <= {max_words} words.")
-    if indigo_purple_hits > 0:
+    if not allow_reference_effects and indigo_purple_hits > 0:
         repairs.append("Replace default Tailwind indigo/purple accent hexes with the domain palette.")
-    if box_shadow_count >= 4:
+    if not allow_reference_effects and box_shadow_count >= 4:
         repairs.append(f"Replace stacked box-shadows ({box_shadow_count} found) with hairline borders or spacing.")
     repairs.extend(list(text_audit["repairs"]))
 

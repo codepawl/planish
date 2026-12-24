@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "planish"
-version = "0.3.0"
+version = "0.4.0"
 description = "Factorized Shared Craft, Steerable Taste, and Temporal MAYA valuation, calibration, and MCP server for AI design agents."
 readme = "README.md"
 license = "MIT"
