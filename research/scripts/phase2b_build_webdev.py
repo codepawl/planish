@@ -129,8 +129,9 @@ def _has_unsupported_deps(files: list[dict[str, str]]) -> str | None:  # house-l
     return None
 
 
-def _wipe_workspace() -> None:
-    for entry in SHARED_VITE.iterdir():
+def _wipe_workspace(workspace_dir: Path | None = None) -> None:
+    target = workspace_dir or SHARED_VITE
+    for entry in target.iterdir():
         if entry.name in KEEP_SHARED_VITE:
             continue
         if entry.is_dir():
@@ -139,27 +140,33 @@ def _wipe_workspace() -> None:
             entry.unlink(missing_ok=True)
 
 
-def _write_app_files(files: list[dict[str, str]]) -> None:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
+def _write_app_files(files: list[dict[str, str]], workspace_dir: Path | None = None) -> None:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
+    target = workspace_dir or SHARED_VITE
     for entry in files:
         rel_path = entry["path"].lstrip("/").replace("\\", "/")
         if rel_path == "package.json" or rel_path.startswith("node_modules/"):
             continue
-        destination = (SHARED_VITE / rel_path).resolve()
-        if not str(destination).startswith(str(SHARED_VITE.resolve())):
+        destination = (target / rel_path).resolve()
+        if not str(destination).startswith(str(target.resolve())):
             continue
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(str(entry["content"]), encoding="utf-8")
 
 
-def _build_one_app(files: list[dict[str, str]], out_html: Path) -> tuple[bool, str]:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
+def _build_one_app(
+    files: list[dict[str, str]],  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
+    out_html: Path,
+    workspace_dir: Path | None = None,
+) -> tuple[bool, str]:
+    target = workspace_dir or SHARED_VITE
     if out_html.is_file() and out_html.stat().st_size > 200:
         return True, "cached"
-    _wipe_workspace()
-    _write_app_files(files)
+    _wipe_workspace(target)
+    _write_app_files(files, target)
     try:
         completed = subprocess.run(
             [_resolve_npx(), "vite", "build"],
-            cwd=SHARED_VITE,
+            cwd=target,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -170,12 +177,50 @@ def _build_one_app(files: list[dict[str, str]], out_html: Path) -> tuple[bool, s
         return False, "vite_timeout"
     if completed.returncode != 0:
         return False, f"vite_fail:{completed.stderr.strip()[-120:]}"
-    dist_html = SHARED_VITE / "dist" / "index.html"
+    dist_html = target / "dist" / "index.html"
     if not dist_html.is_file():
         return False, "missing_dist_html"
     out_html.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(dist_html, out_html)
     return True, "built"
+
+
+def _create_worker_vite_dirs(worker_count: int) -> list[Path]:
+    """Create temporary Vite worker directories sharing `shared_vite/node_modules` via junction."""
+    worker_dirs: list[Path] = []
+    source_modules = (SHARED_VITE / "node_modules").resolve()
+    source_pkg = SHARED_VITE / "package.json"
+    source_lock = SHARED_VITE / "package-lock.json"
+    for worker_index in range(worker_count):
+        worker_dir = WEBDEV_DIR / f"shared_vite_w{worker_index}"
+        if worker_dir.exists():
+            _cleanup_worker_vite_dir(worker_dir)
+        worker_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_pkg, worker_dir / "package.json")
+        if source_lock.is_file():
+            shutil.copy2(source_lock, worker_dir / "package-lock.json")
+        link_modules = worker_dir / "node_modules"
+        if sys.platform == "win32":
+            subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link_modules), str(source_modules)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        else:
+            os.symlink(source_modules, link_modules, target_is_directory=True)
+        worker_dirs.append(worker_dir)
+    return worker_dirs
+
+
+def _cleanup_worker_vite_dir(worker_dir: Path) -> None:
+    link_modules = worker_dir / "node_modules"
+    if link_modules.exists() or link_modules.is_symlink():
+        if sys.platform == "win32":
+            subprocess.run(["cmd", "/c", "rmdir", str(link_modules)], capture_output=True, text=True)
+        else:
+            link_modules.unlink(missing_ok=True)
+    shutil.rmtree(worker_dir, ignore_errors=True)
 
 
 def _render_one_loupe(
@@ -240,27 +285,29 @@ def main() -> None:
         "--target-pairs",
         type=int,
         default=0,
-        help="Maximum built pairs (0 builds all eligible pairs in pairs_slice.json).",
+        help="Maximum built pairs (0 builds all eligible pairs in pairs slice).",
     )
+    parser.add_argument("--slice-path", type=str, default="", help="Optional input pairs slice JSON path.")
+    parser.add_argument("--manifest-path", type=str, default="", help="Optional output manifest JSON path.")
+    parser.add_argument("--build-workers", type=int, default=1, help="Parallel Vite build workers (1..4).")
     args = parser.parse_args()
 
-    if not SLICE_PATH.is_file():
-        raise FileNotFoundError(f"Run phase2b_fetch_data.py first: {SLICE_PATH}")
+    slice_path = Path(args.slice_path) if args.slice_path else SLICE_PATH
+    manifest_path = Path(args.manifest_path) if args.manifest_path else MANIFEST_PATH
+    build_workers = max(1, min(4, int(args.build_workers)))
+
+    if not slice_path.is_file():
+        raise FileNotFoundError(f"Run phase2b_fetch_data.py first: {slice_path}")
 
     ensure_shared_vite()
     BUILT_DIR.mkdir(parents=True, exist_ok=True)
     PROOFS_DIR.mkdir(parents=True, exist_ok=True)
 
-    rows = json.loads(SLICE_PATH.read_text(encoding="utf-8"))
+    rows = json.loads(slice_path.read_text(encoding="utf-8"))
     target_pairs = args.target_pairs if args.target_pairs > 0 else len(rows)
-    built_pairs: list[dict[str, object]] = []
+    eligible_entries: list[tuple[int, dict[str, object], list[dict[str, str]], list[dict[str, str]]]] = []
     skipped_deps = 0
-    failed_builds = 0
-    t_start = time.perf_counter()
-
     for pair_index, row in enumerate(rows):
-        if len(built_pairs) >= target_pairs:
-            break
         files_a = _parse_website(row["website_a"])
         files_b = _parse_website(row["website_b"])
         reason_a = _has_unsupported_deps(files_a)
@@ -268,38 +315,115 @@ def main() -> None:
         if reason_a or reason_b:
             skipped_deps += 1
             continue
+        eligible_entries.append((pair_index, row, files_a, files_b))
 
-        out_a = BUILT_DIR / f"{pair_index:03d}_a.html"
-        out_b = BUILT_DIR / f"{pair_index:03d}_b.html"
-        ok_a, status_a = _build_one_app(files_a, out_a)
-        if not ok_a:
-            failed_builds += 1
-            print(f"  pair {pair_index:03d} A failed: {status_a}")
-            continue
-        ok_b, status_b = _build_one_app(files_b, out_b)
-        if not ok_b:
-            failed_builds += 1
-            print(f"  pair {pair_index:03d} B failed: {status_b}")
-            continue
+    built_pairs: list[dict[str, object]] = []
+    failed_builds = 0
+    t_start = time.perf_counter()
 
-        built_pairs.append(
-            {
-                "pair_index": pair_index,
-                "id": str(row["id"]),
-                "session_id": str(row["session_id"]),
-                "category": str(row["category"]),
-                "winner": str(row["winner"]),
-                "model_a": str(row["model_a"]),
-                "model_b": str(row["model_b"]),
-                "html_a": str(out_a),
-                "html_b": str(out_b),
-            }
-        )
-        if len(built_pairs) % 10 == 0:
-            print(
-                f"  built {len(built_pairs)}/{target_pairs} pairs "
-                f"(skipped_deps={skipped_deps}, failed={failed_builds}, {time.perf_counter() - t_start:.1f}s)"
+    if build_workers == 1:
+        for pair_index, row, files_a, files_b in eligible_entries:
+            if len(built_pairs) >= target_pairs:
+                break
+            out_a = BUILT_DIR / f"{pair_index:03d}_a.html"
+            out_b = BUILT_DIR / f"{pair_index:03d}_b.html"
+            ok_a, status_a = _build_one_app(files_a, out_a)
+            if not ok_a:
+                failed_builds += 1
+                print(f"  pair {pair_index:03d} A failed: {status_a}")
+                continue
+            ok_b, status_b = _build_one_app(files_b, out_b)
+            if not ok_b:
+                failed_builds += 1
+                print(f"  pair {pair_index:03d} B failed: {status_b}")
+                continue
+            built_pairs.append(
+                {
+                    "pair_index": pair_index,
+                    "id": str(row["id"]),
+                    "session_id": str(row["session_id"]),
+                    "category": str(row["category"]),
+                    "winner": str(row["winner"]),
+                    "model_a": str(row["model_a"]),
+                    "model_b": str(row["model_b"]),
+                    "html_a": str(out_a),
+                    "html_b": str(out_b),
+                }
             )
+            if len(built_pairs) % 25 == 0:
+                print(
+                    f"  built {len(built_pairs)}/{target_pairs} pairs "
+                    f"(skipped_deps={skipped_deps}, failed={failed_builds}, {time.perf_counter() - t_start:.1f}s)"
+                )
+    else:
+        import queue
+
+        work_slice = eligible_entries[:target_pairs] if args.target_pairs > 0 else eligible_entries
+        worker_dirs = _create_worker_vite_dirs(build_workers)
+        dir_pool: queue.Queue[Path] = queue.Queue()
+        for worker_dir in worker_dirs:
+            dir_pool.put(worker_dir)
+
+        def _build_pair_task(entry: tuple[int, dict[str, object], list[dict[str, str]], list[dict[str, str]]]) -> tuple[int, dict[str, object] | None, str | None]:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
+            pair_index, row, files_a, files_b = entry
+            out_a = BUILT_DIR / f"{pair_index:03d}_a.html"
+            out_b = BUILT_DIR / f"{pair_index:03d}_b.html"
+            if out_a.is_file() and out_a.stat().st_size > 200 and out_b.is_file() and out_b.stat().st_size > 200:
+                return pair_index, {
+                    "pair_index": pair_index,
+                    "id": str(row["id"]),
+                    "session_id": str(row["session_id"]),
+                    "category": str(row["category"]),
+                    "winner": str(row["winner"]),
+                    "model_a": str(row["model_a"]),
+                    "model_b": str(row["model_b"]),
+                    "html_a": str(out_a),
+                    "html_b": str(out_b),
+                }, None
+            assigned_dir = dir_pool.get()
+            try:
+                ok_a, status_a = _build_one_app(files_a, out_a, assigned_dir)
+                if not ok_a:
+                    return pair_index, None, f"A:{status_a}"
+                ok_b, status_b = _build_one_app(files_b, out_b, assigned_dir)
+                if not ok_b:
+                    return pair_index, None, f"B:{status_b}"
+                return pair_index, {
+                    "pair_index": pair_index,
+                    "id": str(row["id"]),
+                    "session_id": str(row["session_id"]),
+                    "category": str(row["category"]),
+                    "winner": str(row["winner"]),
+                    "model_a": str(row["model_a"]),
+                    "model_b": str(row["model_b"]),
+                    "html_a": str(out_a),
+                    "html_b": str(out_b),
+                }, None
+            finally:
+                dir_pool.put(assigned_dir)
+
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=build_workers) as executor:
+                futures = [executor.submit(_build_pair_task, entry) for entry in work_slice]
+                done_count = 0
+                for future in concurrent.futures.as_completed(futures):
+                    pair_index, pair_record, fail_reason = future.result()
+                    done_count += 1
+                    if pair_record is not None:
+                        built_pairs.append(pair_record)
+                    else:
+                        failed_builds += 1
+                        if failed_builds <= 25:
+                            print(f"  pair {pair_index:03d} failed: {fail_reason}")
+                    if done_count % 50 == 0 or done_count == len(work_slice):
+                        print(
+                            f"  build progress {done_count}/{len(work_slice)} "
+                            f"(built={len(built_pairs)}, failed={failed_builds}, {time.perf_counter() - t_start:.1f}s)"
+                        )
+        finally:
+            for worker_dir in worker_dirs:
+                _cleanup_worker_vite_dir(worker_dir)
+        built_pairs.sort(key=lambda item: int(item["pair_index"]))
 
     eligible_total = len(built_pairs) + failed_builds
     yield_pct = 100.0 * len(built_pairs) / max(1, eligible_total)
@@ -374,9 +498,10 @@ def main() -> None:
         "craft_matched_pairs": craft_matched_count,
         "pairs": usable_pairs,
     }
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(
-        f"Manifest saved to {MANIFEST_PATH}: usable_pairs={len(usable_pairs)}, "
+        f"Manifest saved to {manifest_path}: usable_pairs={len(usable_pairs)}, "
         f"craft_matched={craft_matched_count}, errors={errors}, blanks={blanks}"
     )
 

@@ -39,9 +39,10 @@ def _fetch_json(url: str, timeout: int = 45, max_retries: int = 4) -> dict[str, 
     raise RuntimeError(f"Failed after {max_retries} attempts for {url}: {last_error}")
 
 
-def fetch_webdev_slice(target_rows: int = 480) -> Path:
+def fetch_webdev_slice(target_rows: int = 480, out_slice: Path | None = None) -> Path:
     WEBDEV_DIR.mkdir(parents=True, exist_ok=True)
-    slice_path = WEBDEV_DIR / "pairs_slice.json"
+    default_slice = WEBDEV_DIR / "pairs_slice.json"
+    slice_path = Path(out_slice) if out_slice is not None else default_slice
     collected: list[dict[str, object]] = []
     if slice_path.exists():
         collected = json.loads(slice_path.read_text(encoding="utf-8"))
@@ -49,20 +50,23 @@ def fetch_webdev_slice(target_rows: int = 480) -> Path:
             print(f"Loaded cached {len(collected)} webdev rows from {slice_path}")
             return slice_path
         print(f"Resuming from {len(collected)} cached webdev rows in {slice_path}")
+    elif slice_path != default_slice and default_slice.exists():
+        collected = json.loads(default_slice.read_text(encoding="utf-8"))
+        print(f"Seeded {len(collected)} rows from {default_slice} into {slice_path}")
 
     seen_ids = {str(item["id"]) for item in collected}
     initial_count = len(collected)
     last_saved_count = initial_count
     offset = 0
-    page_size = 25
-    max_offset = 6000
+    page_size = 100
+    max_offset = 6390
     skipped_ties = 0
     skipped_duplicates = 0
 
     while len(collected) < target_rows and offset < max_offset:
         active_length = page_size
         payload: dict[str, object] | None = None
-        for length_try in (active_length, 20):
+        for length_try in (active_length, 50, 25):
             query = urllib.parse.urlencode(
                 {
                     "dataset": "lmarena-ai/arena-webdev-preferences",
@@ -116,13 +120,15 @@ def fetch_webdev_slice(target_rows: int = 480) -> Path:
             )
             if len(collected) >= target_rows:
                 break
-        if len(collected) - last_saved_count >= 100:
+        if len(collected) - last_saved_count >= 200:
+            slice_path.parent.mkdir(parents=True, exist_ok=True)
             slice_path.write_text(json.dumps(collected), encoding="utf-8")
             last_saved_count = len(collected)
             print(f"  Checkpoint saved: {len(collected)} rows -> {slice_path}")
         offset += active_length
-        time.sleep(0.25)
+        time.sleep(0.2)
 
+    slice_path.parent.mkdir(parents=True, exist_ok=True)
     slice_path.write_text(json.dumps(collected), encoding="utf-8")
     print(
         f"Saved {len(collected)} non-tie webdev pairs "
@@ -206,10 +212,12 @@ def fetch_taste_images() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch slices of arena-webdev-preferences and TASTE.")
     parser.add_argument("--target-rows", type=int, default=480, help="Target non-tie webdev rows to collect.")
+    parser.add_argument("--out-slice", type=str, default="", help="Optional output JSON path for fetched slice.")
     parser.add_argument("--skip-taste", action="store_true", help="Skip fetching TASTE images.")
     args = parser.parse_args()
 
-    slice_path = fetch_webdev_slice(target_rows=args.target_rows)
+    out_slice = Path(args.out_slice) if args.out_slice else None
+    slice_path = fetch_webdev_slice(target_rows=args.target_rows, out_slice=out_slice)
     audit_webdev_deps(slice_path)
     if not args.skip_taste:
         fetch_taste_images()

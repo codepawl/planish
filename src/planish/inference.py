@@ -25,6 +25,27 @@ from planish.ui_features import (
 
 DINO_MODEL = "facebook/dinov2-small"
 SIGLIP_MODEL = "google/siglip-base-patch16-224"
+SIGLIP_SO400M_MODEL = "google/siglip-so400m-patch14-384"
+SURF_DIM_TO_SIGLIP = {
+    780: SIGLIP_MODEL,
+    1164: SIGLIP_SO400M_MODEL,
+}
+
+
+def resolve_siglip_backbone(metadata: dict[str, str], surf_dim: int) -> str:  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
+    """Resolve the SigLIP vision backbone ID from checkpoint metadata or `surf_dim`."""
+    import json
+
+    extra_raw = metadata.get("extra_json", "")
+    if extra_raw:
+        try:
+            extra = json.loads(extra_raw)
+            backbone = str(extra.get("surf_backbone", "")).strip()
+            if backbone:
+                return backbone
+        except json.JSONDecodeError:
+            pass
+    return SURF_DIM_TO_SIGLIP.get(int(surf_dim), SIGLIP_MODEL)
 
 
 def _unit_concat(primary: np.ndarray, secondary: np.ndarray, weight: float) -> np.ndarray:
@@ -48,6 +69,7 @@ class PlanishUIScorer:
         self._dino_model: object | None = None
         self._siglip_processor: object | None = None
         self._siglip_model: object | None = None
+        self._siglip_model_name: str | None = None
         self._embedding_cache: dict[str, list[float]] = {}
         self.unavailable_reason: str | None = None
 
@@ -105,20 +127,29 @@ class PlanishUIScorer:
 
         try:
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-            ensemble, _ = load_ensemble_safetensors(target_path, device=str(device))
+            ensemble, primary_meta = load_ensemble_safetensors(target_path, device=str(device))
             ensemble.eval()
+            desired_siglip = resolve_siglip_backbone(primary_meta, ensemble.surf_dim)
             human_ensemble: object | None = None
             if human_target is not None:
-                human_ensemble, _ = load_ensemble_safetensors(human_target, device=str(device))
+                human_ensemble, human_meta = load_ensemble_safetensors(human_target, device=str(device))
                 human_ensemble.eval()
+                human_siglip = resolve_siglip_backbone(human_meta, human_ensemble.surf_dim)
+                if human_siglip != desired_siglip or human_ensemble.surf_dim != ensemble.surf_dim:
+                    self.unavailable_reason = (
+                        f"Human-taste checkpoint backbone ({human_siglip}, surf_dim={human_ensemble.surf_dim}) "
+                        f"does not match primary checkpoint ({desired_siglip}, surf_dim={ensemble.surf_dim})."
+                    )
+                    return False
             if self._dino_model is None:
                 self._dino_processor = AutoImageProcessor.from_pretrained(DINO_MODEL)
                 self._dino_model = AutoModel.from_pretrained(DINO_MODEL).to(device)
                 self._dino_model.eval()
-            if self._siglip_model is None:
-                self._siglip_processor = AutoImageProcessor.from_pretrained(SIGLIP_MODEL)
-                self._siglip_model = AutoModel.from_pretrained(SIGLIP_MODEL).to(device)
+            if self._siglip_model is None or self._siglip_model_name != desired_siglip:
+                self._siglip_processor = AutoImageProcessor.from_pretrained(desired_siglip)
+                self._siglip_model = AutoModel.from_pretrained(desired_siglip).to(device)
                 self._siglip_model.eval()
+                self._siglip_model_name = desired_siglip
         except Exception as error:
             self.unavailable_reason = f"Failed to load neural scorer: {error}"
             return False
@@ -195,6 +226,7 @@ class PlanishUIScorer:
             "human_taste_checkpoint_path": self._human_taste_checkpoint_path,
             "device": self._device_name,
             "checkpoint_path": self._checkpoint_path,
+            "surf_backbone": self._siglip_model_name or SIGLIP_MODEL,
         }
 
     def get_cached_taste_embedding(self, png_path: Path, html_path: Path | None = None) -> list[float]:

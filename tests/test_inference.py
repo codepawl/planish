@@ -125,3 +125,14 @@ def test_resolve_checkpoint_auto_download_flag(monkeypatch: pytest.MonkeyPatch, 
     status_offline = resolve_checkpoint("missing_online_test.safetensors", allow_download=False)
     assert status_offline.checkpoint_available is True
     assert calls[-1] is True
+
+
+def test_resolve_siglip_backbone_auto_selects_so400m() -> None:
+    import json
+
+    from planish.inference import SIGLIP_MODEL, SIGLIP_SO400M_MODEL, resolve_siglip_backbone
+
+    assert resolve_siglip_backbone({}, 780) == SIGLIP_MODEL
+    assert resolve_siglip_backbone({}, 1164) == SIGLIP_SO400M_MODEL
+    meta_override = {"extra_json": json.dumps({"surf_backbone": SIGLIP_SO400M_MODEL})}
+    assert resolve_siglip_backbone(meta_override, 780) == SIGLIP_SO400M_MODEL

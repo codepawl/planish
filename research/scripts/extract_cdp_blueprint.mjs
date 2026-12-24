@@ -136,12 +136,12 @@ function startStaticFileServer(filePath) {
     });
 }
 
-function extractKeyframeBlocks(cssText, maxCount = 12) {
+function extractKeyframeBlocks(cssText, maxCount = Infinity) {
     const blocks = [];
-    const headerRegex = /@keyframes\s+([a-zA-Z0-9_-]+)\s*\{/g;
+    const headerRegex = /@(?:-[a-z]+-)?keyframes\s+(?:"([^"]+)"|'([^']+)'|([a-zA-Z0-9_-]+))\s*\{/gi;
     let match;
     while ((match = headerRegex.exec(cssText)) !== null && blocks.length < maxCount) {
-        const name = match[1];
+        const name = match[1] || match[2] || match[3];
         let cursor = match.index + match[0].length;
         let depth = 1;
         while (cursor < cssText.length && depth > 0) {
@@ -348,16 +348,20 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
         let totalVarsCount = 0;
         const customVars = [];
         const seenVars = new Set();
+        const colorVarMap = new Map();
         const keyframeNames = [];
         const keyframeBlocks = [];
         const seenKeyframes = new Set();
+        const colorLiteralRegex = /(?:#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch|oklab|lch|lab)\(|\bcolor\(\s*display-p3\b)/i;
+        const primaryBrandVarRegex = /(?:border-focus|^--(?:hds-(?:canary-)?)?color-brand$|^--brand(?:-color)?$|^--accent(?:-color)?$|^--primary(?:-color)?$|^--gradient-color$|^--suite-color$)/i;
+        const brandVarRegex = /(brand|accent|focus|primary|secondary|link|cta|highlight|border-focus|purple|indigo|orange|yellow|pink|suite|gradient|color-)/i;
 
         for (const sheet of cdpStylesheets) {
             try {
                 const { text } = await cdp.send("CSS.getStyleSheetText", { styleSheetId: sheet.id });
                 if (!text) continue;
                 readableSheets += 1;
-                const foundBlocks = extractKeyframeBlocks(text, 15);
+                const foundBlocks = extractKeyframeBlocks(text, Infinity);
                 for (const block of foundBlocks) {
                     if (!seenKeyframes.has(block.name)) {
                         seenKeyframes.add(block.name);
@@ -367,7 +371,7 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                         }
                     }
                 }
-                const varMatches = text.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;{}]{1,90})/g);
+                const varMatches = text.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;{}]{1,120})/g);
                 for (const matched of varMatches) {
                     totalVarsCount += 1;
                     const varName = matched[1];
@@ -380,13 +384,21 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                         seenVars.add(varName);
                         customVars.push(`${varName}: ${varVal}`);
                     }
+                    if (!colorVarMap.has(varName) && colorLiteralRegex.test(varVal) && !/gradient\(/i.test(varVal)) {
+                        const priority = primaryBrandVarRegex.test(varName) ? 3 : (brandVarRegex.test(varName) ? 2 : 1);
+                        colorVarMap.set(varName, { name: varName, value: varVal, priority });
+                    }
                 }
             } catch {
                 // Skip stylesheets Chrome refuses to expose.
             }
         }
 
-        const domExtracted = await page.evaluate(() => {
+        const cssColorVarCandidates = [...colorVarMap.values()]
+            .sort((first, second) => second.priority - first.priority)
+            .slice(0, 1000);
+
+        const domExtracted = await page.evaluate((colorVarCandidates) => {
             const resolverCanvas = document.createElement("canvas");
             resolverCanvas.width = 1;
             resolverCanvas.height = 1;
@@ -475,6 +487,90 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
             const transitionEntries = [];
             const seenTransitions = new Set();
 
+            const accentBuckets = [];
+            function recordAccentCandidate(rgba, sourceTag, varName = null, priorityBoost = 0) {
+                if (!rgba || rgba.alpha < 0.35) return;
+                const groundDist = Math.hypot(
+                    rgba.red - groundRgba.red,
+                    rgba.green - groundRgba.green,
+                    rgba.blue - groundRgba.blue
+                );
+                if (groundDist < 6) return;
+                const sat = saturation(rgba);
+                const lum = luminance(rgba);
+                let bucket = null;
+                for (const candidate of accentBuckets) {
+                    const dist = Math.hypot(
+                        rgba.red - candidate.red,
+                        rgba.green - candidate.green,
+                        rgba.blue - candidate.blue
+                    );
+                    if (dist < 10) {
+                        bucket = candidate;
+                        break;
+                    }
+                }
+                if (!bucket) {
+                    bucket = {
+                        red: rgba.red,
+                        green: rgba.green,
+                        blue: rgba.blue,
+                        raw: rgba.raw,
+                        sat,
+                        lum,
+                        count: 1,
+                        priority: priorityBoost,
+                        sources: new Set([sourceTag]),
+                        var_names: varName ? [varName] : [],
+                    };
+                    accentBuckets.push(bucket);
+                } else {
+                    bucket.count += 1;
+                    bucket.sources.add(sourceTag);
+                    if (priorityBoost > bucket.priority) {
+                        bucket.priority = priorityBoost;
+                    }
+                    if (varName && bucket.var_names.length < 2 && !bucket.var_names.includes(varName)) {
+                        bucket.var_names.push(varName);
+                    }
+                }
+            }
+
+            // Collect CSSOM keyframes (catches JS-injected insertRule / adoptedStyleSheets).
+            const cssomKeyframes = [];
+            const seenCssomKf = new Set();
+            function scanRulesForKeyframes(rules) {
+                if (!rules) return;
+                for (const rule of rules) {
+                    if (typeof CSSKeyframesRule !== "undefined" && rule instanceof CSSKeyframesRule && rule.name) {
+                        if (!seenCssomKf.has(rule.name)) {
+                            seenCssomKf.add(rule.name);
+                            cssomKeyframes.push(rule.name);
+                        }
+                    } else if (rule && rule.cssRules) {
+                        try {
+                            scanRulesForKeyframes(rule.cssRules);
+                        } catch {
+                            // Skip inaccessible nested rules.
+                        }
+                    }
+                }
+            }
+            for (const sheet of Array.from(document.styleSheets || [])) {
+                try {
+                    scanRulesForKeyframes(sheet.cssRules);
+                } catch {
+                    // CORS-blocked stylesheet; CDP already handled readable ones.
+                }
+            }
+            for (const sheet of Array.from(document.adoptedStyleSheets || [])) {
+                try {
+                    scanRulesForKeyframes(sheet.cssRules);
+                } catch {
+                    // Skip inaccessible adopted sheet.
+                }
+            }
+
             for (const element of allElements) {
                 const rect = element.getBoundingClientRect();
                 if (rect.width < 12 || rect.height < 12) continue;
@@ -484,6 +580,23 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                     `${computed.color} ${computed.backgroundColor} ${computed.backgroundImage} ${computed.boxShadow}`
                 )) {
                     wideGamutCount += 1;
+                }
+
+                // Visible borders and foreground text accents.
+                const borderChecks = [
+                    [computed.borderTopWidth, computed.borderTopColor],
+                    [computed.borderRightWidth, computed.borderRightColor],
+                    [computed.borderBottomWidth, computed.borderBottomColor],
+                    [computed.borderLeftWidth, computed.borderLeftColor],
+                ];
+                for (const [bWidth, bColor] of borderChecks) {
+                    if (parseFloat(bWidth || "0") > 0) {
+                        recordAccentCandidate(resolveColorToRgba(bColor), "border", null, 0.2);
+                    }
+                }
+                const fgTag = element.tagName;
+                if (["H1", "H2", "H3", "H4", "P", "SPAN", "A", "BUTTON", "STRONG", "CODE", "LI"].includes(fgTag)) {
+                    recordAccentCandidate(resolveColorToRgba(computed.color), "text", null, 0.15);
                 }
 
                 // Surface area accumulation (prioritize top 2800px so hero & accent blocks dominate).
@@ -573,6 +686,123 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                 raw: bucket.raw,
                 area_px: bucket.area_px,
                 share: Number((bucket.area_px / totalPaletteArea).toFixed(4)),
+            }));
+
+            // Accent sources: buttons/links, SVG fills/strokes/stops, and resolved CSS brand/color vars.
+            for (const control of Array.from(document.querySelectorAll('a, button, [role="button"], input[type="submit"]')).slice(0, 180)) {
+                const rect = control.getBoundingClientRect();
+                if (rect.width < 16 || rect.height < 14) continue;
+                const computed = getComputedStyle(control);
+                const sourceTag = control.tagName === "A" ? "link" : "button";
+                recordAccentCandidate(resolveColorToRgba(computed.backgroundColor), sourceTag, null, 0.9);
+                recordAccentCandidate(resolveColorToRgba(computed.color), sourceTag, null, 0.55);
+                if (parseFloat(computed.borderTopWidth || "0") > 0) {
+                    recordAccentCandidate(resolveColorToRgba(computed.borderTopColor), "border", null, 0.7);
+                }
+            }
+
+            for (const svgNode of Array.from(document.querySelectorAll("svg path, svg circle, svg rect, svg polygon, svg linearGradient stop, svg radialGradient stop")).slice(0, 300)) {
+                const computed = getComputedStyle(svgNode);
+                const tagName = svgNode.tagName.toLowerCase();
+                if (tagName === "stop") {
+                    const stopColor = computed.stopColor || svgNode.getAttribute("stop-color") || "";
+                    if (stopColor && !/^(none|transparent|url\()/i.test(stopColor)) {
+                        recordAccentCandidate(resolveColorToRgba(stopColor), "svg", null, 0.75);
+                    }
+                    continue;
+                }
+                for (const paintVal of [computed.fill, computed.stroke]) {
+                    if (paintVal && !/^(none|transparent|url\()/i.test(paintVal)) {
+                        recordAccentCandidate(resolveColorToRgba(paintVal), "svg", null, 0.6);
+                    }
+                }
+            }
+
+            for (const entry of colorVarCandidates || []) {
+                const resolved = resolveColorToRgba(entry.value);
+                if (!resolved) continue;
+                const isPrimaryBrandOrFocus = /(?:border-focus|^--(?:hds-(?:canary-)?)?color-brand$|^--brand(?:-color)?$|^--accent(?:-color)?$|^--primary(?:-color)?$|^--gradient-color$|^--suite-color$)/i.test(entry.name);
+                const isFocusOrBrand = /(brand|accent|focus|primary|suite|stripe|purple|indigo|orange|yellow)/i.test(entry.name) && !/gradient(?:Start|End|Middle)|color-stop|accentColorMode/i.test(entry.name);
+                const boost = isPrimaryBrandOrFocus ? 3.5 : (isFocusOrBrand ? 1.8 : (entry.priority >= 2 ? 0.9 : 0.45));
+                recordAccentCandidate(resolved, "css_var", entry.name, boost);
+            }
+
+            // Two-stage compact accent distillation (max 12 colors, no near-duplicate bloat).
+            const maxAccentColors = 12;
+            const pickedAccents = [];
+            const minColorDist = (target, pool) => {
+                if (!pool.length) return 999;
+                let best = Infinity;
+                for (const item of pool) {
+                    const dist = Math.hypot(target.red - item.red, target.green - item.green, target.blue - item.blue);
+                    if (dist < best) best = dist;
+                }
+                return best;
+            };
+
+            const scoreAccentPriority = (bucket) => {
+                const hasControl = bucket.sources.has("button") || bucket.sources.has("link");
+                const hasSvg = bucket.sources.has("svg");
+                const hasVar = bucket.sources.has("css_var");
+                const varPrimary = bucket.var_names.some((name) => /(?:border-focus|^--(?:hds-(?:canary-)?)?color-brand$|^--brand(?:-color)?$|^--accent(?:-color)?$|^--primary(?:-color)?$|^--gradient-color$|^--suite-color$)/i.test(name));
+                const varFocus = bucket.var_names.some((name) => /(brand|accent|focus|primary|suite|stripe)/i.test(name) && !/gradient(?:Start|End|Middle)|color-stop|accentColorMode/i.test(name));
+                return (
+                    (bucket.sat >= 0.22 ? 2.2 * bucket.sat : 0.3 * bucket.sat)
+                    + (varPrimary ? 3.2 : 0)
+                    + (varFocus ? 1.4 : 0)
+                    + (hasControl ? 1.0 : 0)
+                    + (hasSvg ? 0.65 : 0)
+                    + (hasVar ? 0.55 : 0)
+                    + bucket.priority * 0.4
+                    + Math.min(0.6, Math.log1p(bucket.count) * 0.15)
+                );
+            };
+
+            // Stage 1: top priority chromatic / brand / focus accents (up to 6).
+            const priorityOrdered = [...accentBuckets].sort((first, second) => scoreAccentPriority(second) - scoreAccentPriority(first));
+            for (const bucket of priorityOrdered) {
+                if (pickedAccents.length >= 6) break;
+                const isChromaticOrFocus = bucket.sat >= 0.22 || bucket.var_names.some((name) => /(brand|accent|focus|primary)/i.test(name));
+                if (!isChromaticOrFocus) continue;
+                if (minColorDist(bucket, pickedAccents) >= 12) {
+                    pickedAccents.push(bucket);
+                }
+            }
+
+            // Stage 2: diversity fill up to 12 total against surface_palette union pickedAccents.
+            const basePool = surfacePalette.map((swatch) => ({
+                red: swatch.rgb[0],
+                green: swatch.rgb[1],
+                blue: swatch.rgb[2],
+            }));
+            while (pickedAccents.length < maxAccentColors) {
+                const combinedPool = [...basePool, ...pickedAccents];
+                let bestCand = null;
+                let bestScore = -1;
+                for (const bucket of accentBuckets) {
+                    if (pickedAccents.includes(bucket)) continue;
+                    const distPicked = minColorDist(bucket, pickedAccents);
+                    if (distPicked < 14) continue;
+                    const distPool = minColorDist(bucket, combinedPool);
+                    const interactiveOrVar = bucket.sources.has("button") || bucket.sources.has("link") || bucket.sources.has("css_var") || bucket.sources.has("svg");
+                    const diversityScore = distPool * (1.0 + 0.5 * bucket.sat + (interactiveOrVar ? 0.3 : 0.0));
+                    if (diversityScore > bestScore) {
+                        bestScore = diversityScore;
+                        bestCand = bucket;
+                    }
+                }
+                if (!bestCand || bestScore < 8) break;
+                pickedAccents.push(bestCand);
+            }
+
+            const accentPalette = pickedAccents.map((bucket) => ({
+                hex: toHex(bucket),
+                rgb: [bucket.red, bucket.green, bucket.blue],
+                raw: bucket.raw,
+                sources: [...bucket.sources].sort(),
+                var_name: bucket.var_names[0] || null,
+                saturation: Number(bucket.sat.toFixed(3)),
+                count: bucket.count,
             }));
 
             // Section-level background progression (captures multi-band pages like Stripe).
@@ -686,7 +916,9 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                 button_radius: buttonRadius,
                 wide_gamut_count: wideGamutCount,
                 surface_palette: surfacePalette,
+                accent_palette: accentPalette,
                 section_bands: sectionBands,
+                cssom_keyframes: cssomKeyframes,
                 typography: {
                     loaded_fonts: loadedFonts.slice(0, 10),
                     body_font_family: bodyStyle.fontFamily,
@@ -717,7 +949,7 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                     doc_animations: docAnimations,
                 },
             };
-        });
+        }, cssColorVarCandidates);
 
         // Probe real :hover style diffs using CDP CSS.forcePseudoState.
         const hoverDiffs = [];
@@ -894,7 +1126,14 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                 primitives: [...state.primitives].sort(),
                 uniform_families: [...state.uniform_families].sort(),
             };
-        });
+        }, cssColorVarCandidates);
+
+        for (const name of domExtracted.cssom_keyframes || []) {
+            if (!seenKeyframes.has(name)) {
+                seenKeyframes.add(name);
+                keyframeNames.push(name);
+            }
+        }
 
         const fontVoice = classifyFontVoice(domExtracted.typography.h1_font_family || domExtracted.typography.body_font_family);
         const bodyFontVoice = classifyFontVoice(domExtracted.typography.body_font_family);
@@ -911,6 +1150,7 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
             button_radius: domExtracted.button_radius,
             wide_gamut_count: domExtracted.wide_gamut_count,
             surface_palette: domExtracted.surface_palette,
+            accent_palette: domExtracted.accent_palette,
             section_bands: domExtracted.section_bands,
             typography: {
                 ...domExtracted.typography,
@@ -927,7 +1167,8 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
             css_effects: domExtracted.css_effects,
             motion: {
                 cdp_animations_count: cdpAnimations.length,
-                keyframes_names: keyframeNames.slice(0, 20),
+                keyframes_total_count: keyframeNames.length,
+                keyframes_names: keyframeNames,
                 keyframes_samples: keyframeBlocks,
                 transitions: domExtracted.motion_dom.transitions,
                 doc_animations: domExtracted.motion_dom.doc_animations,
@@ -1027,7 +1268,7 @@ async function main() {
             profiles[site.id] = blueprint;
             const palettePreview = blueprint.surface_palette.slice(0, 4).map((swatch) => `${swatch.hex}(${Math.round(swatch.share * 100)}%)`).join(" ");
             console.log(
-                `${site.id.padEnd(20)} | sheets=${blueprint.cdp_stylesheets.readable_sheets}/${blueprint.cdp_stylesheets.total_regular_sheets} wg=${blueprint.wide_gamut_count} hover=${blueprint.hover_diffs.length} trans=${blueprint.motion.transitions.length} kf=${blueprint.motion.keyframes_names.length} | ${palettePreview}`
+                `${site.id.padEnd(20)} | sheets=${blueprint.cdp_stylesheets.readable_sheets}/${blueprint.cdp_stylesheets.total_regular_sheets} wg=${blueprint.wide_gamut_count} hover=${blueprint.hover_diffs.length} trans=${blueprint.motion.transitions.length} kf=${blueprint.motion.keyframes_total_count} | ${palettePreview}`
             );
         }
         fs.mkdirSync(args.outDir, { recursive: true });

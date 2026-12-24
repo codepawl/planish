@@ -161,3 +161,40 @@ def test_cli_audit_color_and_allow_reference_effects(tmp_path: Path, capsys) -> 
     assert slop_exit == 0
     slop_payload = json.loads(capsys.readouterr().out)
     assert float(slop_payload["ui_slop_penalty"]) == 0.0
+
+
+def test_blueprint_accent_palette_and_keyframes_total_count_compat() -> None:
+    stripe_blue = parse_css_color_to_srgb("#635bff")
+    assert stripe_blue == (99, 91, 255, 1.0)
+    ref_bp = {
+        "surface_palette": [{"hex": "#ffffff", "rgb": [255, 255, 255], "share": 0.9}],
+        "accent_palette": [
+            {
+                "hex": "#635bff",
+                "rgb": [99, 91, 255],
+                "sources": ["css_var"],
+                "var_name": "--hds-canary-color-border-focus",
+                "saturation": 0.643,
+                "count": 1,
+            }
+        ],
+        "css_effects": {},
+        "hover_diffs": [],
+        "motion": {
+            "keyframes_total_count": 93,
+            "keyframes_names": [f"kf_{index}" for index in range(93)],
+            "transitions": [],
+        },
+    }
+    cand_bp = {
+        "css_effects": {},
+        "hover_diffs": [],
+        "motion": {
+            "keyframes_total_count": 2,
+            "keyframes_names": ["kf_0", "kf_1"],
+            "transitions": [],
+        },
+    }
+    parity = compute_effect_motion_parity(ref_bp, cand_bp)
+    assert float(parity["motion_parity"]) == 1.0
+    assert ref_bp["motion"]["keyframes_total_count"] == len(ref_bp["motion"]["keyframes_names"])
