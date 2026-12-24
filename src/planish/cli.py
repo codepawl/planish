@@ -18,6 +18,10 @@ from planish.color_fidelity import (
 )
 from planish.hub import resolve_checkpoint
 from planish.mcp.server import serve_stdio
+from planish.motion_fidelity import (
+    compute_shader_technique_parity,
+    compute_temporal_motion_metrics,
+)
 
 
 def _cmd_doctor() -> int:
@@ -103,6 +107,16 @@ def main(argv: list[str] | None = None) -> int:
     color_parser.add_argument("--ref-bp", default=None)
     color_parser.add_argument("--cand-bp", default=None)
 
+    motion_parser = subparsers.add_parser(
+        "audit-motion",
+        help="Verify multi-frame motion liveness, hover visibility, and clean-room WebGL/3D parity.",
+    )
+    motion_parser.add_argument("--frames", nargs="+", required=True)
+    motion_parser.add_argument("--hover-before", default=None)
+    motion_parser.add_argument("--hover-after", default=None)
+    motion_parser.add_argument("--ref-bp", default=None)
+    motion_parser.add_argument("--cand-bp", default=None)
+
     diff_parser = subparsers.add_parser(
         "critique-diff",
         help="Render a target via loupe and emit a visual-diff + craft-repair packet.",
@@ -153,6 +167,42 @@ def main(argv: list[str] | None = None) -> int:
             cand_blueprint = json.loads(Path(args.cand_bp).read_text(encoding="utf-8"))
             report["effect_motion_parity"] = compute_effect_motion_parity(ref_blueprint, cand_blueprint)
         print(json.dumps(report, indent=2))
+        return 0
+    if args.command == "audit-motion":
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        cand_blueprint = (
+            json.loads(Path(args.cand_bp).read_text(encoding="utf-8"))
+            if args.cand_bp
+            else None
+        )
+        canvas_bbox = None
+        if isinstance(cand_blueprint, dict):
+            motion_frames = cand_blueprint.get("motion_frames", {})
+            if isinstance(motion_frames, dict) and isinstance(motion_frames.get("primary_canvas_bbox"), dict):
+                canvas_bbox = motion_frames["primary_canvas_bbox"]
+        hover_pair = (
+            (Path(args.hover_before), Path(args.hover_after))
+            if args.hover_before and args.hover_after
+            else None
+        )
+        motion_metrics = compute_temporal_motion_metrics(
+            [Path(item) for item in args.frames],
+            hover_pair=hover_pair,
+            canvas_bbox=canvas_bbox,
+        )
+        report_motion: dict[str, object] = {"temporal_motion": motion_metrics}
+        if args.ref_bp and isinstance(cand_blueprint, dict):
+            ref_blueprint = json.loads(Path(args.ref_bp).read_text(encoding="utf-8"))
+            ref_webgl = ref_blueprint.get("webgl_summary", {}) if isinstance(ref_blueprint, dict) else {}
+            cand_webgl = cand_blueprint.get("webgl_summary", {})
+            runtime_errors = cand_blueprint.get("runtime_errors", [])
+            report_motion["shader_technique_parity"] = compute_shader_technique_parity(
+                ref_webgl if isinstance(ref_webgl, dict) else {},
+                cand_webgl if isinstance(cand_webgl, dict) else {},
+                candidate_canvas_alive=bool(motion_metrics["canvas_is_alive"]),
+                runtime_error_count=len(runtime_errors) if isinstance(runtime_errors, list) else 0,
+            )
+        print(json.dumps(report_motion, indent=2))
         return 0
 
     store = TasteStore()

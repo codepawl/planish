@@ -7,6 +7,7 @@
  * CRITICAL CDP ordering: `DOM.enable` must be called before `CSS.enable`.
  */
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -45,11 +46,23 @@ const MIME_TYPES = {
 };
 
 function parseCliArgs(argv) {
-    const parsed = { file: "", out: "", batchJson: "", outDir: DEFAULT_OUT_DIR };
+    const parsed = {
+        file: "",
+        url: "",
+        out: "",
+        batchJson: "",
+        outDir: DEFAULT_OUT_DIR,
+        motionDir: "",
+        recordClip: "",
+        waitMs: 0,
+    };
     for (let index = 0; index < argv.length; index += 1) {
         const token = argv[index];
         if (token === "--file" && argv[index + 1]) {
             parsed.file = path.resolve(argv[index + 1]);
+            index += 1;
+        } else if (token === "--url" && argv[index + 1]) {
+            parsed.url = String(argv[index + 1]);
             index += 1;
         } else if (token === "--out" && argv[index + 1]) {
             parsed.out = path.resolve(argv[index + 1]);
@@ -59,6 +72,15 @@ function parseCliArgs(argv) {
             index += 1;
         } else if (token === "--out-dir" && argv[index + 1]) {
             parsed.outDir = path.resolve(argv[index + 1]);
+            index += 1;
+        } else if (token === "--motion-dir" && argv[index + 1]) {
+            parsed.motionDir = path.resolve(argv[index + 1]);
+            index += 1;
+        } else if (token === "--record-clip" && argv[index + 1]) {
+            parsed.recordClip = path.resolve(argv[index + 1]);
+            index += 1;
+        } else if (token === "--wait" && argv[index + 1]) {
+            parsed.waitMs = Number(argv[index + 1]) || 0;
             index += 1;
         }
     }
@@ -134,7 +156,7 @@ function extractKeyframeBlocks(cssText, maxCount = 12) {
     return blocks;
 }
 
-async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir = "" }) {
+async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir = "", motionDir = "", recordClip = "" }) {
     const context = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         colorScheme: "light",
@@ -142,6 +164,136 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     });
     const page = await context.newPage();
+    const runtimeErrors = [];
+    page.on("pageerror", (error) => {
+        runtimeErrors.push({ kind: "pageerror", message: String(error.message || error).slice(0, 260) });
+    });
+    page.on("console", (message) => {
+        if (message.type() === "error") {
+            const locUrl = message.location?.()?.url || "";
+            if (!locUrl.endsWith("/favicon.ico")) {
+                runtimeErrors.push({ kind: "console-error", message: String(message.text() || "").slice(0, 260) });
+            }
+        }
+    });
+
+    // Clean-room WebGL/WebGPU technique sniffer (never exports raw proprietary GLSL source).
+    await page.addInitScript(() => {
+        const state = {
+            pipeline: "none",
+            shader_count: 0,
+            vertex_count: 0,
+            fragment_count: 0,
+            shader_compile_errors: [],
+            offscreen_transfers: 0,
+            primitives: new Set(),
+            uniform_families: new Set(),
+        };
+        window.__planishWebglState = state;
+
+        function classifyShaderSource(sourceText) {
+            const text = String(sourceText || "");
+            if (/(simplexNoise|snoise|cnoise|perlin|fbm\s*\(|hash21|hash31|valueNoise|noise\s*\()/i.test(text)) {
+                state.primitives.add("simplex_or_perlin_noise");
+            }
+            if (/(fbm|octaves|MAX_NOISE_BANDS|n1\s*=.*n0)/i.test(text)) {
+                state.primitives.add("fbm_octaves");
+            }
+            if (/(u_twist|warp|displace.*noise|noise.*displace|sin\(.*time.*\+.*noise)/i.test(text)) {
+                state.primitives.add("domain_warping");
+            }
+            if (/(gl_Position[\s\S]{0,240}(sin|cos|noise|displace|wave))/i.test(text)) {
+                state.primitives.add("vertex_wave_displacement");
+            }
+            if (/(dFdy|dFdx|fwidth)/i.test(text)) {
+                state.primitives.add("dFdy_derivative_highlight");
+            }
+            if (/(fresnel|pow\(\s*1\.0\s*-\s*(max|clamp|dot)|rimLight|rim\s*=)/i.test(text)) {
+                state.primitives.add("fresnel_or_rim_lighting");
+            }
+            if (/(projectionMatrix|modelViewMatrix|u_proj|uProj|u_mvp|uMvp|u_view|uView|perspective)/i.test(text)) {
+                state.primitives.add("3d_projection_matrix");
+            }
+            if (/(reflect\(|halfVec|specular|diffuse|normalMatrix|vNormal|v_normal|lambert|phong|roughness|metallic)/i.test(text)) {
+                state.primitives.add("pbr_or_phong_lighting");
+            }
+            if (/(paletteTexture|colorRamp|palette\s*\[|u_palette|mix\([^,]+,[^,]+,\s*smoothstep)/i.test(text)) {
+                state.primitives.add("palette_ramp_texture");
+            }
+            if (/(grain|dither|fract\(sin\(dot)/i.test(text)) {
+                state.primitives.add("grain_or_dither");
+            }
+            if (/(raymarch|sdBox|sdSphere|map\s*\(\s*vec3|calcNormal)/i.test(text)) {
+                state.primitives.add("sdf_raymarching");
+            }
+        }
+
+        function classifyUniformName(uniformName) {
+            const lowered = String(uniformName || "").toLowerCase();
+            if (/time|utime|elapsed/.test(lowered)) state.uniform_families.add("time_driven");
+            if (/resolution|aspect|viewport|size/.test(lowered)) state.uniform_families.add("resolution_aware");
+            if (/mouse|pointer|cursor|hover|drag/.test(lowered)) state.uniform_families.add("mouse_interactive");
+            if (/twist|wave|displace|freq|amp|speed|flow|rot/.test(lowered)) state.uniform_families.add("wave_or_twist_params");
+            if (/glow|contrast|saturation|hue|light|color|rim|gloss|specular|rough/.test(lowered)) state.uniform_families.add("lighting_or_grading_params");
+        }
+
+        if (HTMLCanvasElement.prototype.transferControlToOffscreen) {
+            const origTransfer = HTMLCanvasElement.prototype.transferControlToOffscreen;
+            HTMLCanvasElement.prototype.transferControlToOffscreen = function () {
+                state.offscreen_transfers += 1;
+                return origTransfer.apply(this, arguments);
+            };
+        }
+
+        function hookWebGLPrototype(Proto, label) {
+            if (!Proto) return;
+            const origSource = Proto.prototype.shaderSource;
+            Proto.prototype.shaderSource = function (shader, source) {
+                if (state.pipeline === "none" || state.pipeline === "webgl1") {
+                    state.pipeline = label;
+                }
+                state.shader_count += 1;
+                try {
+                    const shaderType = this.getShaderParameter(shader, this.SHADER_TYPE);
+                    if (shaderType === this.VERTEX_SHADER) state.vertex_count += 1;
+                    else if (shaderType === this.FRAGMENT_SHADER) state.fragment_count += 1;
+                } catch {}
+                classifyShaderSource(source);
+                return origSource.apply(this, arguments);
+            };
+            const origCompile = Proto.prototype.compileShader;
+            Proto.prototype.compileShader = function (shader) {
+                const outcome = origCompile.apply(this, arguments);
+                try {
+                    const ok = this.getShaderParameter(shader, this.COMPILE_STATUS);
+                    if (!ok) {
+                        const info = String(this.getShaderInfoLog(shader) || "compile failed").slice(0, 220);
+                        state.shader_compile_errors.push(info);
+                    }
+                } catch {}
+                return outcome;
+            };
+            const origUniform = Proto.prototype.getUniformLocation;
+            Proto.prototype.getUniformLocation = function (program, name) {
+                classifyUniformName(name);
+                return origUniform.apply(this, arguments);
+            };
+        }
+
+        hookWebGLPrototype(window.WebGLRenderingContext, "webgl1");
+        hookWebGLPrototype(window.WebGL2RenderingContext, "webgl2");
+
+        if (window.GPUDevice && window.GPUDevice.prototype.createShaderModule) {
+            const origModule = window.GPUDevice.prototype.createShaderModule;
+            window.GPUDevice.prototype.createShaderModule = function (descriptor) {
+                state.pipeline = "webgpu";
+                state.shader_count += 1;
+                classifyShaderSource(descriptor?.code || "");
+                return origModule.apply(this, arguments);
+            };
+        }
+    });
+
     const cdp = await context.newCDPSession(page);
     // CRITICAL CDP ORDER: DOM.enable MUST precede CSS.enable.
     await cdp.send("DOM.enable");
@@ -603,6 +755,147 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
             // Leave hoverDiffs empty if node detached mid-probe.
         }
 
+        let motionFrames = null;
+        if (motionDir) {
+            fs.mkdirSync(motionDir, { recursive: true });
+            const frameT0 = path.join(motionDir, "frame_t0.png");
+            const frameT1 = path.join(motionDir, "frame_t1.png");
+            const frameT2 = path.join(motionDir, "frame_t2.png");
+            await page.screenshot({ path: frameT0, animations: "allow" });
+            await page.waitForTimeout(450);
+            await page.screenshot({ path: frameT1, animations: "allow" });
+            await page.waitForTimeout(450);
+            await page.screenshot({ path: frameT2, animations: "allow" });
+
+            let primaryCanvasBbox = null;
+            let canvasCropPath = "";
+            const canvasInfo = await page.evaluate(() => {
+                const candidates = Array.from(document.querySelectorAll("canvas"))
+                    .map((canvas) => {
+                        const rect = canvas.getBoundingClientRect();
+                        return {
+                            x: Math.max(0, Math.round(rect.x)),
+                            y: Math.max(0, Math.round(rect.y)),
+                            w: Math.round(rect.width),
+                            h: Math.round(rect.height),
+                            area: Math.round(rect.width * rect.height),
+                        };
+                    })
+                    .filter((item) => item.w >= 120 && item.h >= 80 && item.y < 900);
+                candidates.sort((first, second) => second.area - first.area);
+                return candidates[0] || null;
+            });
+            if (canvasInfo) {
+                const clipX = Math.min(1430, Math.max(0, canvasInfo.x));
+                const clipY = Math.min(890, Math.max(0, canvasInfo.y));
+                const clipW = Math.min(1440 - clipX, canvasInfo.w);
+                const clipH = Math.min(900 - clipY, canvasInfo.h);
+                if (clipW >= 60 && clipH >= 60) {
+                    primaryCanvasBbox = { x: clipX, y: clipY, w: clipW, h: clipH };
+                    canvasCropPath = path.join(motionDir, "canvas_crop.png");
+                    await page.screenshot({
+                        path: canvasCropPath,
+                        clip: { x: clipX, y: clipY, width: clipW, height: clipH },
+                        animations: "allow",
+                    });
+                }
+            }
+
+            let hoverBeforePath = "";
+            let hoverAfterPath = "";
+            const hoverTarget = await page.evaluate(() => {
+                const controls = Array.from(document.querySelectorAll("button, a")).filter((element) => {
+                    const rect = element.getBoundingClientRect();
+                    return rect.width >= 48 && rect.height >= 24 && rect.top >= 12 && rect.top <= 760 && rect.left >= 0 && rect.right <= 1440;
+                });
+                const chosen = controls[0];
+                if (!chosen) return null;
+                const rect = chosen.getBoundingClientRect();
+                return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+            });
+            if (hoverTarget) {
+                await page.mouse.move(4, 4);
+                await page.waitForTimeout(80);
+                hoverBeforePath = path.join(motionDir, "hover_before.png");
+                await page.screenshot({ path: hoverBeforePath, animations: "allow" });
+                await page.mouse.move(hoverTarget.x, hoverTarget.y, { steps: 6 });
+                await page.waitForTimeout(240);
+                hoverAfterPath = path.join(motionDir, "hover_after.png");
+                await page.screenshot({ path: hoverAfterPath, animations: "allow" });
+                await page.mouse.move(4, 4);
+            }
+
+            motionFrames = {
+                t0: frameT0,
+                t1: frameT1,
+                t2: frameT2,
+                hover_before: hoverBeforePath,
+                hover_after: hoverAfterPath,
+                canvas_crop: canvasCropPath,
+                primary_canvas_bbox: primaryCanvasBbox,
+            };
+        }
+
+        if (recordClip) {
+            const clipFramesDir = path.join(path.dirname(recordClip), `_clip_frames_${id}`);
+            fs.rmSync(clipFramesDir, { recursive: true, force: true });
+            fs.mkdirSync(clipFramesDir, { recursive: true });
+            const totalClipFrames = 36;
+            for (let frameIndex = 0; frameIndex < totalClipFrames; frameIndex += 1) {
+                const frameName = `frame_${String(frameIndex).padStart(3, "0")}.png`;
+                await page.screenshot({ path: path.join(clipFramesDir, frameName), animations: "allow" });
+                await page.waitForTimeout(45);
+            }
+            fs.mkdirSync(path.dirname(recordClip), { recursive: true });
+            execFileSync(
+                "ffmpeg",
+                [
+                    "-y",
+                    "-framerate",
+                    "16",
+                    "-i",
+                    path.join(clipFramesDir, "frame_%03d.png"),
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-crf",
+                    "21",
+                    "-movflags",
+                    "+faststart",
+                    recordClip,
+                ],
+                { stdio: "pipe" }
+            );
+            fs.rmSync(clipFramesDir, { recursive: true, force: true });
+        }
+
+        const webglSummary = await page.evaluate(() => {
+            const state = window.__planishWebglState;
+            if (!state) {
+                return {
+                    pipeline: "none",
+                    shader_count: 0,
+                    vertex_count: 0,
+                    fragment_count: 0,
+                    shader_compile_errors: [],
+                    offscreen_transfers: 0,
+                    primitives: [],
+                    uniform_families: [],
+                };
+            }
+            return {
+                pipeline: state.pipeline,
+                shader_count: state.shader_count,
+                vertex_count: state.vertex_count,
+                fragment_count: state.fragment_count,
+                shader_compile_errors: state.shader_compile_errors.slice(0, 8),
+                offscreen_transfers: state.offscreen_transfers,
+                primitives: [...state.primitives].sort(),
+                uniform_families: [...state.uniform_families].sort(),
+            };
+        });
+
         const fontVoice = classifyFontVoice(domExtracted.typography.h1_font_family || domExtracted.typography.body_font_family);
         const bodyFontVoice = classifyFontVoice(domExtracted.typography.body_font_family);
 
@@ -640,6 +933,9 @@ async function inspectTarget(browser, { id, url, waitMs = 2800, captureFramesDir
                 doc_animations: domExtracted.motion_dom.doc_animations,
             },
             hover_diffs: hoverDiffs,
+            webgl_summary: webglSummary,
+            runtime_errors: runtimeErrors.slice(0, 12),
+            motion_frames: motionFrames,
             frames: {
                 top: frameTopPath,
                 scrolled: frameScrolledPath,
@@ -683,18 +979,39 @@ async function main() {
             return;
         }
 
+        if (args.url) {
+            const blueprint = await inspectTarget(browser, {
+                id: path.basename(args.out || "target", ".json"),
+                url: args.url,
+                waitMs: args.waitMs || 3200,
+                motionDir: args.motionDir,
+                recordClip: args.recordClip,
+            });
+            const outPath = args.out || path.join(args.outDir, "url_blueprint.json");
+            fs.mkdirSync(path.dirname(outPath), { recursive: true });
+            fs.writeFileSync(outPath, JSON.stringify(blueprint, null, 2), "utf8");
+            console.log(
+                `Saved ${outPath} | gl=${blueprint.webgl_summary.pipeline} shaders=${blueprint.webgl_summary.shader_count} errs=${blueprint.runtime_errors.length} prims=${blueprint.webgl_summary.primitives.join(",")}`
+            );
+            return;
+        }
+
         if (args.file) {
             const { server, url } = await startStaticFileServer(args.file);
             servers.push(server);
             const blueprint = await inspectTarget(browser, {
                 id: path.basename(args.file, ".html"),
                 url,
-                waitMs: 1200,
+                waitMs: args.waitMs || 1400,
+                motionDir: args.motionDir,
+                recordClip: args.recordClip,
             });
             const outPath = args.out || args.file.replace(/\.html?$/i, ".cdp_blueprint.json");
             fs.mkdirSync(path.dirname(outPath), { recursive: true });
             fs.writeFileSync(outPath, JSON.stringify(blueprint, null, 2), "utf8");
-            console.log(`Saved ${outPath}`);
+            console.log(
+                `Saved ${outPath} | gl=${blueprint.webgl_summary.pipeline} shaders=${blueprint.webgl_summary.shader_count} compileErrs=${blueprint.webgl_summary.shader_compile_errors.length} runtimeErrs=${blueprint.runtime_errors.length}`
+            );
             return;
         }
 

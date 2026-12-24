@@ -8,6 +8,10 @@ from planish.color_fidelity import (
     extract_dominant_palette_from_png,
     parse_css_color_to_srgb,
 )
+from planish.motion_fidelity import (
+    compute_shader_technique_parity,
+    compute_temporal_motion_metrics,
+)
 from planish.scoring import (
     craft_matched_swap_weight,
     hard_filter_score,
@@ -28,6 +32,8 @@ __all__ = [
     "compute_effect_motion_parity",
     "compute_loupe_vdet",
     "compute_palette_delta_e",
+    "compute_shader_technique_parity",
+    "compute_temporal_motion_metrics",
     "craft_matched_swap_weight",
     "delta_e_2000",
     "extract_dominant_palette_from_png",
