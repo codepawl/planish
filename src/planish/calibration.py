@@ -15,7 +15,12 @@ from pathlib import Path
 import numpy as np
 
 from planish.anti_slop import audit_ui_slop
-from planish.scoring import monotonic_lexicographic_score
+from planish.creative_grammar import (
+    build_multi_ref_blend,
+    build_typed_taste_rubrics,
+    sample_design_attributes,
+)
+from planish.scoring import maya_utility_multiplicative, monotonic_lexicographic_score
 from planish.ui_features import compute_loupe_vdet, extract_html_structural_stats, fuse_dual_density
 from planish.visual_diff import build_visual_diff_packet
 
@@ -168,6 +173,20 @@ class TasteStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS render_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    workspace_id TEXT NOT NULL,
+                    context TEXT NOT NULL,
+                    target TEXT NOT NULL,
+                    emb_32d_json TEXT NOT NULL DEFAULT '[]',
+                    struct_stats_json TEXT NOT NULL DEFAULT '[]',
+                    config_signature TEXT NOT NULL DEFAULT '',
+                    created_at REAL NOT NULL
+                )
+                """
+            )
 
     def _load_profile(
         self,
@@ -291,6 +310,144 @@ class TasteStore:
             raise ValueError("Cannot anchor a zero-norm embedding.")
         self._save_taste_32d(workspace_id, context, unit_vec)
         return [float(value) for value in unit_vec.tolist()]
+
+    def _load_render_history(
+        self,
+        workspace_id: str,
+        context: str,
+        limit: int = 12,
+    ) -> list[dict[str, object]]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT target, emb_32d_json, struct_stats_json, config_signature, created_at "
+                "FROM render_history WHERE workspace_id = ? AND context = ? "
+                "ORDER BY id DESC LIMIT ?",
+                (workspace_id, context, int(limit)),
+            ).fetchall()
+        history: list[dict[str, object]] = []
+        for row in rows:
+            history.append(
+                {
+                    "target": str(row["target"]),
+                    "emb_32d": list(json.loads(row["emb_32d_json"] or "[]")),
+                    "struct_stats": list(json.loads(row["struct_stats_json"] or "[]")),
+                    "config_signature": str(row["config_signature"] or ""),
+                    "created_at": float(row["created_at"]),
+                }
+            )
+        return history
+
+    def _record_render_history(
+        self,
+        workspace_id: str,
+        context: str,
+        target: str,
+        candidate_emb: np.ndarray | None,
+        struct_stats: np.ndarray | None,
+        config_signature: str = "",
+    ) -> None:
+        emb_encoded = json.dumps(
+            [round(float(value), 6) for value in candidate_emb.tolist()]
+            if candidate_emb is not None
+            else []
+        )
+        stats_encoded = json.dumps(
+            [round(float(value), 6) for value in struct_stats.tolist()]
+            if struct_stats is not None
+            else []
+        )
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO render_history (
+                    workspace_id, context, target, emb_32d_json,
+                    struct_stats_json, config_signature, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (workspace_id, context, target, emb_encoded, stats_encoded, config_signature, time.time()),
+            )
+
+    def _compute_session_maya_signals(
+        self,
+        workspace_id: str,
+        context: str,
+        candidate_emb: np.ndarray | None,
+        struct_stats: np.ndarray | None,
+        *,
+        slop_score: float,
+        maya_kappa: float,
+    ) -> tuple[float, float, float]:
+        """Compute real `(d_novel, rho_u, u_maya)` from exponentially decayed workspace history."""
+        history = self._load_render_history(workspace_id, context, limit=12)
+        if not history:
+            u_maya = float(
+                maya_utility_multiplicative(
+                    d_novel=maya_kappa,
+                    kappa_u=maya_kappa,
+                    rho_t=slop_score,
+                    rho_dot=0.0,
+                    rho_u=0.0,
+                )
+            )
+            return float(maya_kappa), 0.0, u_maya
+
+        cand_stats_norm = _normalize_vector(struct_stats) if struct_stats is not None else None
+        weighted_sim = 0.0
+        total_weight = 0.0
+        max_decayed_sim = 0.0
+        ref_vectors: list[np.ndarray] = []
+
+        for age, entry in enumerate(history):
+            decay = 0.72**age
+            sim: float | None = None
+            hist_emb_raw = entry["emb_32d"]
+            if candidate_emb is not None and isinstance(hist_emb_raw, list) and len(hist_emb_raw) == 32:
+                hist_emb = _normalize_vector(np.array(hist_emb_raw, dtype=np.float64))
+                if hist_emb is not None:
+                    sim = float(np.clip(np.dot(candidate_emb, hist_emb), 0.0, 1.0))
+                    ref_vectors.append(hist_emb)
+            if sim is None and cand_stats_norm is not None:
+                hist_stats_raw = entry["struct_stats"]
+                if isinstance(hist_stats_raw, list) and len(hist_stats_raw) == len(cand_stats_norm):
+                    hist_stats = _normalize_vector(np.array(hist_stats_raw, dtype=np.float64))
+                    if hist_stats is not None:
+                        sim = float(np.clip(np.dot(cand_stats_norm, hist_stats), 0.0, 1.0))
+                        ref_vectors.append(hist_stats)
+            if sim is not None:
+                decayed_sim = decay * sim
+                if decayed_sim > max_decayed_sim:
+                    max_decayed_sim = decayed_sim
+                weighted_sim += decayed_sim
+                total_weight += decay
+
+        mean_sim = (weighted_sim / total_weight) if total_weight > 0.0 else 0.0
+        rho_u = float(np.clip(0.65 * max_decayed_sim + 0.35 * mean_sim, 0.0, 1.0))
+
+        # Novelty distance from workspace history centroid in [0, 1].
+        active_vec = candidate_emb if (candidate_emb is not None and ref_vectors and ref_vectors[0].shape == candidate_emb.shape) else cand_stats_norm
+        if active_vec is not None and ref_vectors:
+            same_dim = [vec for vec in ref_vectors if vec.shape == active_vec.shape]
+            if same_dim:
+                centroid = _normalize_vector(np.mean(np.vstack(same_dim), axis=0))
+                if centroid is not None:
+                    d_novel = float(np.clip(1.0 - float(np.dot(active_vec, centroid)), 0.0, 1.0))
+                else:
+                    d_novel = float(maya_kappa)
+            else:
+                d_novel = float(maya_kappa)
+        else:
+            d_novel = float(maya_kappa)
+
+        u_maya = float(
+            maya_utility_multiplicative(
+                d_novel=d_novel,
+                kappa_u=maya_kappa,
+                rho_t=slop_score,
+                rho_dot=0.0,
+                rho_u=rho_u,
+            )
+        )
+        return round(d_novel, 4), round(rho_u, 4), round(u_maya, 4)
 
     def _confidence(self, uncertainty: np.ndarray) -> float:
         mean_uncertainty = float(np.mean(np.clip(uncertainty, 0.0, 1.0)))
@@ -560,6 +717,24 @@ class TasteStore:
             f"Constraints: {'; '.join(anti_slop_rules[:3])}"
         )
 
+        history = self._load_render_history(workspace_id, context, limit=12)
+        avoid_signatures = [str(item["config_signature"]) for item in history if item.get("config_signature")]
+        grammar_seed = step + len(history)
+        creative_grammar = sample_design_attributes(
+            seed=grammar_seed,
+            avoid_signatures=avoid_signatures,
+            taste_vector=profile_dict,
+            anti_slop_eta=anti_slop_eta,
+        )
+        fallback_pool = [self._template_payload(item[1]) for item in scored_templates[:4]]
+        multi_ref_blend = build_multi_ref_blend(
+            top_exemplars=top_exemplars,
+            canon_references=canon_references,
+            system_anchor_tokens=primary_tokens,
+            context=context,
+            fallback_pool=fallback_pool,
+        )
+
         brief_payload: dict[str, object] = {
             "workspace_id": workspace_id,
             "context": context,
@@ -572,6 +747,8 @@ class TasteStore:
             },
             "tokens": primary_tokens,
             "exemplars": top_exemplars,
+            "creative_grammar": creative_grammar,
+            "multi_ref_blend": multi_ref_blend,
             "anti_slop_rules": anti_slop_rules,
             "prompt_brief": prompt_summary,
         }
@@ -590,6 +767,8 @@ class TasteStore:
         reference_png: str | None = None,
         save_proof_dir: str | None = None,
         max_words: int = 380,
+        record_history: bool = True,
+        avoid_aspects: list[str] | None = None,
     ) -> dict[str, object]:
         """Run `loupe` and optionally score rendered pixels with `PlanishUIEnsemble`."""
         target = str(html_or_url).strip()
@@ -666,6 +845,7 @@ class TasteStore:
             f_craft = v_det
             u_taste = 0.5
             unc_penalty = 0.0
+            candidate_emb: np.ndarray | None = None
 
             if neural_enabled and desktop_png.is_file():
                 from planish.inference import get_ui_scorer
@@ -738,24 +918,51 @@ class TasteStore:
                     max_words=max_words,
                 )
 
-            if scoring_mode != "neural_ensemble" and html_path is not None:
-                stats = extract_html_structural_stats(html_path)
+            html_stats: np.ndarray | None = None
+            if html_path is not None and html_path.is_file():
+                html_stats = extract_html_structural_stats(html_path)
+            if scoring_mode != "neural_ensemble" and html_stats is not None:
                 # stats: [cards, badges, gradient, col_3_grid, centered_hero, ...]
-                struct_slop = float(np.clip(0.5 * stats[3] + 0.3 * stats[0] + 0.2 * stats[4], 0.0, 1.0))
-                surf_slop = float(np.clip(0.6 * stats[2] + 0.4 * stats[1], 0.0, 1.0))
+                struct_slop = float(np.clip(0.5 * html_stats[3] + 0.3 * html_stats[0] + 0.2 * html_stats[4], 0.0, 1.0))
+                surf_slop = float(np.clip(0.6 * html_stats[2] + 0.4 * html_stats[1], 0.0, 1.0))
                 slop_score = float(fuse_dual_density(struct_slop, surf_slop, mode="weighted", weight_struct=0.65))
 
-            u_maya = float(max(0.0, 1.0 - 0.8 * slop_score))
+            maya_kappa = float(brief["dials"]["maya_kappa"])  # type: ignore[index]
+            d_novel, rho_u, u_maya = self._compute_session_maya_signals(
+                workspace_id,
+                context,
+                candidate_emb,
+                html_stats,
+                slop_score=slop_score,
+                maya_kappa=maya_kappa,
+            )
+            if record_history:
+                grammar_sig = ""
+                if isinstance(brief.get("creative_grammar"), dict):
+                    grammar_sig = str(brief["creative_grammar"].get("signature", ""))
+                self._record_render_history(
+                    workspace_id,
+                    context,
+                    target,
+                    candidate_emb,
+                    html_stats,
+                    config_signature=grammar_sig,
+                )
             total_score = float(monotonic_lexicographic_score(f_craft, u_taste, u_maya, tau_c=0.75) - unc_penalty)
 
         craft_repairs = [
             f"Fix {count} `{kind}` finding(s) reported by loupe."
             for kind, count in dict(craft["finding_counts"]).items()
         ]
-        taste_shifts = [
-            f"Align surface tokens toward `{brief['exemplars'][0]['label']}` "
-            f"(bg {brief['tokens']['bg']}, accent {brief['tokens']['accent']})."
-        ]
+        typed_rubric_report = build_typed_taste_rubrics(
+            taste_vector=dict(brief["taste_vector"]),  # type: ignore[arg-type]
+            html_stats=html_stats,
+            brief=brief,
+            slop_score=slop_score,
+            ux_failures=0,
+            avoid_aspects=avoid_aspects,
+        )
+        taste_shifts = list(typed_rubric_report["taste_shifts"])  # type: ignore[arg-type]
         slop_repulsions = (
             ["High template/gradient cliché score detected; diverge from centered 3-card gradient SaaS layout."]
             if slop_score >= 0.55
@@ -769,6 +976,9 @@ class TasteStore:
             "v_det_craft": round(v_det, 4),
             "u_taste_proxy": round(u_taste, 4),
             "u_maya_anti_slop": round(u_maya, 4),
+            "d_novel": round(d_novel, 4),
+            "rho_u": round(rho_u, 4),
+            "maya_kappa": round(maya_kappa, 4),
             "slop_density_prior": round(slop_score, 4),
         }
         if anti_slop_audit is not None:
@@ -786,6 +996,8 @@ class TasteStore:
                 "craft_repairs": craft_repairs,
                 "taste_shifts": taste_shifts,
                 "slop_repulsions": slop_repulsions,
+                "selected_rubric": typed_rubric_report["selected_rubric"],
+                "typed_rubrics": typed_rubric_report["typed_rubrics"],
             },
         }
         if anti_slop_audit is not None:

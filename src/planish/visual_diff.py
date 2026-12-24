@@ -58,9 +58,11 @@ def build_visual_diff_packet(
     draft_png_path: str | None = None,
     reference_png_path: str | None = None,
     loupe_payload: dict[str, object] | None = None,
+    ux_audit: dict[str, object] | None = None,
+    avoid_targets: list[str] | None = None,
     max_words: int = 380,
 ) -> dict[str, object]:
-    """Assemble a deterministic critique packet for VLM Visual-Diff -> Craft-Repair loops."""
+    """Assemble a single-target critique packet for VLM Visual-Diff -> Craft/UX-Repair loops."""
     finding_details = (
         extract_loupe_finding_details(loupe_payload) if loupe_payload is not None else []
     )
@@ -72,9 +74,47 @@ def build_visual_diff_packet(
     anti_slop = audit_ui_slop(html_text, max_words=max_words)
     n_findings = int(craft_summary["n_findings"])
     ui_slop_penalty = float(anti_slop["ui_slop_penalty"])
+    ux_hard_failures = (
+        list(ux_audit.get("hard_failures", []))
+        if isinstance(ux_audit, dict)
+        else []
+    )
+
+    avoided = {str(item) for item in (avoid_targets or [])}
+    candidate_targets: list[dict[str, str]] = []  # house-lint-disable-line code/no-abbreviated-name -- Python built-in str type
+    for item in finding_details:
+        candidate_targets.append(
+            {
+                "channel": "craft_repair",
+                "id": f"craft:{item['kind']}:{item['selector']}",
+                "summary": f"{item['kind']} [{item['selector'] or 'page'}]: {item['message']}",
+            }
+        )
+    for failure in ux_hard_failures:
+        candidate_targets.append(
+            {
+                "channel": "ux_repair",
+                "id": f"ux:{str(failure)[:60]}",
+                "summary": str(failure),
+            }
+        )
+    for repair in list(anti_slop["repairs"]):
+        candidate_targets.append(
+            {
+                "channel": "anti_slop_repair",
+                "id": f"slop:{str(repair)[:60]}",
+                "summary": str(repair),
+            }
+        )
+    selected_target = next(
+        (entry for entry in candidate_targets if entry["id"] not in avoided),
+        candidate_targets[0] if candidate_targets else None,
+    )
 
     if n_findings > 0:
         next_action = "craft_repair"
+    elif ux_hard_failures:
+        next_action = "ux_repair"
     elif ui_slop_penalty >= 0.15:
         next_action = "anti_slop_repair"
     elif reference_png_path:
@@ -92,12 +132,20 @@ def build_visual_diff_packet(
     elif reference_png_path:
         prompt_lines.append(f"Compare layout, hierarchy, and restraint against reference {reference_png_path}.")
 
+    if selected_target is not None:
+        prompt_lines.append(
+            f"Single repair target for this round ({selected_target['channel']}): {selected_target['summary']}"
+        )
     if finding_details:
         prompt_lines.append("Fix these exact deterministic layout/contrast/alignment findings:")
         for item in finding_details:
             target = f" [{item['selector']}]" if item["selector"] else ""
             fix_suffix = f" Fix: {item['fix']}" if item["fix"] else ""
             prompt_lines.append(f"- ({item['severity']}) {item['kind']}{target}: {item['message']}{fix_suffix}")
+    if ux_hard_failures:
+        prompt_lines.append("Fix these interactive UX / nonsense defects:")
+        for failure in ux_hard_failures:
+            prompt_lines.append(f"- {failure}")
 
     slop_repairs = list(anti_slop["repairs"])
     if slop_repairs:
@@ -111,10 +159,15 @@ def build_visual_diff_packet(
             "focal hierarchy while keeping brand-neutral copy and zero decorative eyebrows/chips."
         )
     elif next_action == "done":
-        prompt_lines.append("Render passes deterministic craft and anti-slop checks. No repair needed.")
+        prompt_lines.append("Render passes deterministic craft, UX, and anti-slop checks. No repair needed.")
+
+    prompt_lines.append(
+        "Judge hygiene: Never draw bounding boxes or text overlays on images passed to the comparative judge."
+    )
 
     return {
         "next_action": next_action,
+        "selected_target": selected_target,
         "draft_png_path": draft_png_path,
         "reference_png_path": reference_png_path,
         "craft_summary": {
@@ -125,6 +178,7 @@ def build_visual_diff_packet(
             "hard_fail": bool(craft_summary["hard_fail"]),
         },
         "finding_details": finding_details,
+        "ux_hard_failures": ux_hard_failures,
         "anti_slop": anti_slop,
         "vlm_prompt": "\n".join(prompt_lines),
     }

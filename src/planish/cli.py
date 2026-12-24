@@ -22,6 +22,7 @@ from planish.motion_fidelity import (
     compute_shader_technique_parity,
     compute_temporal_motion_metrics,
 )
+from planish.ux_audit import audit_ux
 
 
 def _cmd_doctor() -> int:
@@ -117,6 +118,14 @@ def main(argv: list[str] | None = None) -> int:
     motion_parser.add_argument("--ref-bp", default=None)
     motion_parser.add_argument("--cand-bp", default=None)
 
+    ux_parser = subparsers.add_parser(
+        "audit-ux",
+        help="Audit HTML/URL for placeholder nonsense, count mismatches, dead controls, fake alerts, and runtime errors.",
+    )
+    ux_parser.add_argument("target")
+    ux_parser.add_argument("--static-only", action="store_true", help="Skip live Playwright ASG probing.")
+    ux_parser.add_argument("--max-controls", type=int, default=24)
+
     diff_parser = subparsers.add_parser(
         "critique-diff",
         help="Render a target via loupe and emit a visual-diff + craft-repair packet.",
@@ -203,6 +212,15 @@ def main(argv: list[str] | None = None) -> int:
                 runtime_error_count=len(runtime_errors) if isinstance(runtime_errors, list) else 0,
             )
         print(json.dumps(report_motion, indent=2))
+        return 0
+    if args.command == "audit-ux":
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        ux_report = audit_ux(
+            args.target,
+            run_live=not bool(args.static_only),
+            max_controls=int(args.max_controls),
+        )
+        print(json.dumps(ux_report, indent=2))
         return 0
 
     store = TasteStore()
